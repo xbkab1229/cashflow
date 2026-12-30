@@ -5,7 +5,7 @@ description: Maintain or extend Longbridge read-only MCP integration, OAuth 2.1 
 
 # Longbridge Read-Only MCP Rules
 
-1. **Hardcoded Allowlist**: `MCPReadOnlyPolicy.allowedTools` in `Sources/CashflowCore/MCPClient.swift` allows only:
+1. **Hardcoded Allowlist**: `MCPReadOnlyPolicy.allowedTools` in `Sources/CashflowCore/MCPReadOnlyPolicy.swift` allows only:
    `stock_positions`, `quote`, `calc_indexes`, `static_info`, `market_status`, `intraday`, `candlesticks`.
    Never add order placement, cancellation, balance/cash, bank card, deposit, withdrawal, transfer, fund, IPO, margin, or watchlist tools.
 2. **Persistent HTTP Session Reuse**: Keep `MCPClient.cachedHTTPSession` active so rapid `quote` polls and chart fetches take a single HTTP POST. Always recover once if a stale session returns a transport/protocol error.
