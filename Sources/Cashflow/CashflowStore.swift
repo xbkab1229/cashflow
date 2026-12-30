@@ -84,14 +84,32 @@ final class CashflowStore {
     var launchAtLogin: Bool = false
 
     private var tickerTask: Task<Void, Never>?
-    private let enablePersistenceAndTicker: Bool
+    private let enablePersistence: Bool
+    private let enableTicker: Bool
+    private let accessesSystemServices: Bool
 
-    init(defaults: UserDefaults = .standard, enablePersistenceAndTicker: Bool = true) {
+    convenience init(defaults: UserDefaults = .standard, enablePersistenceAndTicker: Bool = true) {
+        self.init(
+            defaults: defaults,
+            enablePersistence: enablePersistenceAndTicker,
+            enableTicker: enablePersistenceAndTicker,
+            accessesSystemServices: enablePersistenceAndTicker
+        )
+    }
+
+    init(
+        defaults: UserDefaults,
+        enablePersistence: Bool,
+        enableTicker: Bool,
+        accessesSystemServices: Bool
+    ) {
         self.defaults = defaults
-        self.enablePersistenceAndTicker = enablePersistenceAndTicker
+        self.enablePersistence = enablePersistence
+        self.enableTicker = enableTicker
+        self.accessesSystemServices = accessesSystemServices
 
         let loadedSalary: SalaryConfig
-        if enablePersistenceAndTicker,
+        if enablePersistence,
             let data = defaults.data(forKey: salaryConfigKey),
             let decoded = try? JSONDecoder().decode(SalaryConfig.self, from: data)
         {
@@ -102,7 +120,7 @@ final class CashflowStore {
         self.salaryConfig = loadedSalary
 
         let loadedMarket: MarketConfig
-        if enablePersistenceAndTicker,
+        if enablePersistence,
             let data = defaults.data(forKey: marketConfigKey),
             let decoded = try? JSONDecoder().decode(MarketConfig.self, from: data)
         {
@@ -112,21 +130,21 @@ final class CashflowStore {
         }
         self.marketConfig = loadedMarket
 
-        self.customLogoImage = enablePersistenceAndTicker ? Self.loadCustomLogo() : nil
-        self.launchAtLogin = enablePersistenceAndTicker ? (SMAppService.mainApp.status == .enabled) : false
+        self.customLogoImage = accessesSystemServices ? Self.loadCustomLogo() : nil
+        self.launchAtLogin = accessesSystemServices ? (SMAppService.mainApp.status == .enabled) : false
         self.menuBarBadge = MenuBarBadgeRenderer.renderImage(
             customImage: nil,
             logoAssetName: nil,
             accentHex: loadedSalary.monogramColorHex
         )
 
-        if enablePersistenceAndTicker {
+        if accessesSystemServices {
             self.oauthTokenSet = MCPOAuthTokenStore.load(providerKey: loadedMarket.activeProviderKey)
         }
 
         syncInputTextsFromConfig()
         refreshMenuBarDisplay()
-        if enablePersistenceAndTicker {
+        if enableTicker {
             startTicker()
         }
     }
@@ -153,7 +171,7 @@ final class CashflowStore {
         if let token = oauthTokenSet, token.providerKey == providerKey {
             return true
         }
-        if enablePersistenceAndTicker, MCPOAuthTokenStore.load(providerKey: providerKey) != nil {
+        if accessesSystemServices, MCPOAuthTokenStore.load(providerKey: providerKey) != nil {
             return true
         }
         return false
@@ -262,7 +280,7 @@ final class CashflowStore {
     func setLongbridgeRegion(_ region: LongbridgeRegion) {
         marketConfig.connectionMode = .longbridgeOAuth
         marketConfig.longbridgeRegion = region
-        if enablePersistenceAndTicker {
+        if accessesSystemServices {
             oauthTokenSet = MCPOAuthTokenStore.load(providerKey: region.provider.providerKey)
         }
         authError = nil
@@ -297,14 +315,14 @@ final class CashflowStore {
 
     func clearCustomLogo() {
         customLogoImage = nil
-        if enablePersistenceAndTicker, let fileURL = Self.customLogoFileURL() {
+        if accessesSystemServices, let fileURL = Self.customLogoFileURL() {
             try? FileManager.default.removeItem(at: fileURL)
         }
         refreshMenuBarDisplay()
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
-        guard enablePersistenceAndTicker else { return }
+        guard accessesSystemServices else { return }
         do {
             if enabled {
                 try SMAppService.mainApp.register()
@@ -395,7 +413,9 @@ final class CashflowStore {
                     codeVerifier: pkce.verifier
                 )
 
-                MCPOAuthTokenStore.save(tokens)
+                if accessesSystemServices {
+                    MCPOAuthTokenStore.save(tokens)
+                }
                 self.oauthTokenSet = tokens
                 self.marketConfig.enabled = true
                 self.authError = nil
@@ -425,9 +445,11 @@ final class CashflowStore {
         let existing =
             (oauthTokenSet?.providerKey == key)
             ? oauthTokenSet
-            : MCPOAuthTokenStore.load(providerKey: key)
+            : (accessesSystemServices ? MCPOAuthTokenStore.load(providerKey: key) : nil)
 
-        MCPOAuthTokenStore.delete(providerKey: key)
+        if accessesSystemServices {
+            MCPOAuthTokenStore.delete(providerKey: key)
+        }
         if oauthTokenSet?.providerKey == key {
             oauthTokenSet = nil
         }
@@ -462,13 +484,17 @@ final class CashflowStore {
         let key = marketConfig.activeProviderKey
         guard
             var current =
-                (oauthTokenSet?.providerKey == key ? oauthTokenSet : MCPOAuthTokenStore.load(providerKey: key))
+                (oauthTokenSet?.providerKey == key
+                    ? oauthTokenSet
+                    : (accessesSystemServices ? MCPOAuthTokenStore.load(providerKey: key) : nil))
         else {
             return nil
         }
         if current.isExpired() {
             let refreshed = try await oauthClient.refresh(tokenSet: current)
-            MCPOAuthTokenStore.save(refreshed)
+            if accessesSystemServices {
+                MCPOAuthTokenStore.save(refreshed)
+            }
             current = refreshed
         }
         oauthTokenSet = current
@@ -496,7 +522,9 @@ final class CashflowStore {
             if let existing = oauthTokenSet {
                 do {
                     let refreshed = try await oauthClient.refresh(tokenSet: existing)
-                    MCPOAuthTokenStore.save(refreshed)
+                    if accessesSystemServices {
+                        MCPOAuthTokenStore.save(refreshed)
+                    }
                     oauthTokenSet = refreshed
                     let retry = try await mcpClient.testConnection(
                         config: marketConfig, bearerToken: refreshed.accessToken)
@@ -561,7 +589,9 @@ final class CashflowStore {
             if let existing = oauthTokenSet,
                 let refreshed = try? await oauthClient.refresh(tokenSet: existing)
             {
-                MCPOAuthTokenStore.save(refreshed)
+                if accessesSystemServices {
+                    MCPOAuthTokenStore.save(refreshed)
+                }
                 oauthTokenSet = refreshed
                 do {
                     if timeframe == .intraday {
@@ -699,7 +729,9 @@ final class CashflowStore {
             if let existing = oauthTokenSet,
                 let refreshed = try? await oauthClient.refresh(tokenSet: existing)
             {
-                MCPOAuthTokenStore.save(refreshed)
+                if accessesSystemServices {
+                    MCPOAuthTokenStore.save(refreshed)
+                }
                 oauthTokenSet = refreshed
             }
         } catch {
@@ -740,7 +772,9 @@ final class CashflowStore {
             if let existing = oauthTokenSet {
                 do {
                     let refreshed = try await oauthClient.refresh(tokenSet: existing)
-                    MCPOAuthTokenStore.save(refreshed)
+                    if accessesSystemServices {
+                        MCPOAuthTokenStore.save(refreshed)
+                    }
                     oauthTokenSet = refreshed
                     let retry = try await mcpClient.fetchHoldingsSnapshot(
                         config: marketConfig,
@@ -816,14 +850,14 @@ final class CashflowStore {
     }
 
     private func saveSalaryConfig() {
-        guard enablePersistenceAndTicker else { return }
+        guard enablePersistence else { return }
         if let data = try? JSONEncoder().encode(salaryConfig) {
             defaults.set(data, forKey: salaryConfigKey)
         }
     }
 
     private func saveMarketConfig() {
-        guard enablePersistenceAndTicker else { return }
+        guard enablePersistence else { return }
         if let data = try? JSONEncoder().encode(marketConfig) {
             defaults.set(data, forKey: marketConfigKey)
         }
@@ -849,7 +883,7 @@ final class CashflowStore {
     }
 
     private func saveCustomLogo(_ image: NSImage) {
-        guard enablePersistenceAndTicker,
+        guard accessesSystemServices,
             let fileURL = Self.customLogoFileURL(),
             let tiff = image.tiffRepresentation,
             let rep = NSBitmapImageRep(data: tiff),

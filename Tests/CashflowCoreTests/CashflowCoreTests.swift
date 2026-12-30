@@ -582,4 +582,54 @@ final class CashflowCoreTests: XCTestCase {
         XCTAssertEqual(fallbackPts[0].avgPrice ?? 0, 101.0, accuracy: 0.001)
         XCTAssertEqual(fallbackPts[1].avgPrice ?? 0, 102.5, accuracy: 0.001)  // (101*100 + 103*300)/400
     }
+
+    func testMCPClientRejectsInvalidHTTPEndpointBeforeNetwork() async {
+        let client = MCPClient()
+        let config = MarketConfig(
+            enabled: true, connectionMode: .custom, transport: .http, endpointURL: "not-a-url")
+        do {
+            _ = try await client.callTool(config: config, toolName: "quote", arguments: ["symbols": ["AAPL.US"]])
+            XCTFail("Expected invalidEndpoint")
+        } catch let error as MCPClientError {
+            XCTAssertEqual(error, .invalidEndpoint("not-a-url"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testMCPClientRejectsEmptyStdioCommandBeforeLaunch() async {
+        let client = MCPClient()
+        let config = MarketConfig(
+            enabled: true, connectionMode: .custom, transport: .stdio, command: "   ")
+        do {
+            _ = try await client.callTool(config: config, toolName: "quote", arguments: [:])
+            XCTFail("Expected notConfigured")
+        } catch let error as MCPClientError {
+            XCTAssertEqual(error, .notConfigured("MCP 命令为空"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testFetchLiveQuotesReturnsEmptyWithoutNetworkWhenNoSymbols() async throws {
+        let client = MCPClient()
+        let config = MarketConfig(enabled: true, transport: .http, endpointURL: "http://127.0.0.1:9/mcp")
+        let quotes = try await client.fetchLiveQuotes(config: config, symbols: ["  ", ""])
+        XCTAssertTrue(quotes.isEmpty)
+    }
+
+    func testChartTimeframeCacheAndCandleMetadata() {
+        XCTAssertFalse(ChartTimeframe.intraday.isCandlestick)
+        XCTAssertTrue(ChartTimeframe.day.isCandlestick)
+        XCTAssertEqual(ChartTimeframe.week.candlePeriod, "week")
+        XCTAssertEqual(ChartTimeframe.fiveDay.candleCount, 65)
+        XCTAssertEqual(ChartTimeframe.intraday.cacheTTLSeconds, 15)
+        XCTAssertEqual(ChartTimeframe.month.cacheTTLSeconds, 300)
+    }
+
+    func testMCPReadOnlyPolicyBlocksAllowlistedNameThatContainsBlockedKeyword() {
+        XCTAssertFalse(MCPReadOnlyPolicy.isAllowed(toolName: "quote_order"))
+        XCTAssertTrue(MCPReadOnlyPolicy.isAllowed(toolName: "QUOTE"))
+        XCTAssertTrue(MCPReadOnlyPolicy.isAllowed(toolName: " Quote "))
+    }
 }

@@ -35,7 +35,7 @@ Cashflow/
 ```
 
 ## Architecture Invariants
-1. **Strict Read-Only Allowlist (`MCPReadOnlyPolicy`)**: In `Sources/CashflowCore/MCPClient.swift`, only 7 Longbridge tools are allowed before transport:
+1. **Strict Read-Only Allowlist (`MCPReadOnlyPolicy`)**: In `Sources/CashflowCore/MCPReadOnlyPolicy.swift`, only 7 Longbridge tools are allowed before transport:
    `stock_positions`, `quote`, `calc_indexes`, `static_info`, `market_status`, `intraday`, `candlesticks`.
    All trading, order, cash/balance, bank, deposit, withdrawal, transfer, fund, IPO, margin, and watchlist tools are hard-blocked.
 2. **Adaptive Real-Time Polling**: `MCPClient` reuses a persistent HTTP MCP session (`cachedHTTPSession`). `CashflowStore` polls lightweight `quote` every `3s` during active trading (`20s` when closed, full position sync every ~60s) **only when the Holdings tab is visible** — zero background polling when closed or on Salary tab.
