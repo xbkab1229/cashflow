@@ -116,7 +116,7 @@ flowchart LR
   Policy --> LB["Longbridge MCP (HTTPS + OAuth 2.1)"]
 ```
 
-This repository is also **AI-Friendly**: [`AGENTS.md`](./AGENTS.md) is the single source of truth, with thin pointers in [`CLAUDE.md`](./CLAUDE.md) and [`GEMINI.md`](./GEMINI.md), and canonical project skills in `.agents/skills/` symlinked into `.gemini/skills`, `.claude/skills`, and `.codex/skills`.
+This repository is also **AI-Friendly**: [`AGENTS.md`](./AGENTS.md) is the single source of truth, with thin pointers in [`CLAUDE.md`](./CLAUDE.md) and [`GEMINI.md`](./GEMINI.md). `.agents/skills/` bundles Cashflow's 3 project skills alongside 33 upstream engineering skills from [`poteto/plugins` (`pstack`)](https://github.com/poteto/plugins/tree/main/pstack) (MIT License, by `@poteto`), symlinked into `.gemini/skills`, `.claude/skills`, and `.codex/skills`.
 
 ```text
 Cashflow/

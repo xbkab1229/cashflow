@@ -54,7 +54,13 @@ build/Cashflow.app/Contents/MacOS/Cashflow --render-previews docs/assets
 ```
 
 ## Skills
-Project-specific workflows live in `.agents/skills/` (symlinked into `.gemini/skills`, `.claude/skills`, `.codex/skills`):
+All skills live in `.agents/skills/` (symlinked into `.gemini/skills`, `.claude/skills`, `.codex/skills`):
+
+### Project Skills
 - `cashflow-build-and-verify`: Test, build, render previews, visually check PNGs, safely restart app.
 - `cashflow-add-company-logo`: Normalize and register a new built-in company logo PNG.
 - `cashflow-longbridge-mcp`: Extend or debug Longbridge read-only MCP parsing, polling, or OAuth.
+
+### Engineering Skills (`pstack` by `@poteto`, MIT — see `.agents/skills/PSTACK-LICENSE`)
+- Core workflows: `poteto-mode`, `how`, `why`, `architect`, `interrogate`, `tdd`, `reflect`, `unslop`, `arena`, `figure-it-out`, `show-me-your-work`, `automate-me`, `setup-pstack`.
+- 20 engineering `principle-*` skills referenced by `poteto-mode` (`typescript-best-practices` omitted because this repository is pure Swift).
