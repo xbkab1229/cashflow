@@ -28,5 +28,10 @@ let package = Package(
             dependencies: ["CashflowCore"],
             path: "Tests/CashflowCoreTests"
         ),
+        .testTarget(
+            name: "CashflowTests",
+            dependencies: ["Cashflow"],
+            path: "Tests/CashflowTests"
+        ),
     ]
 )

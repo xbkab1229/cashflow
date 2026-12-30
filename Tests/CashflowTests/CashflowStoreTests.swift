@@ -1,0 +1,205 @@
+import XCTest
+
+@testable import Cashflow
+@testable import CashflowCore
+
+final class CashflowStoreTests: XCTestCase {
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "cashflow.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        defaults = nil
+        suiteName = nil
+        super.tearDown()
+    }
+
+    @MainActor
+    private func makeStore(
+        persist: Bool = true
+    ) -> CashflowStore {
+        CashflowStore(
+            defaults: defaults,
+            enablePersistence: persist,
+            enableTicker: false,
+            accessesSystemServices: false
+        )
+    }
+
+    @MainActor
+    func testFreshStoreUsesDefaultSalaryConfigWithoutReadingLiveDefaults() {
+        let store = makeStore()
+        XCTAssertEqual(store.salaryConfig.monthlySalary, 0)
+        XCTAssertEqual(store.salaryConfig.currency, .cny)
+        XCTAssertEqual(store.salaryConfig.selectedHeroPeriod, .today)
+        XCTAssertFalse(store.salaryConfig.privacyMasked)
+        XCTAssertNil(defaults.data(forKey: "dev.cashflow.salaryConfig.v1"))
+    }
+
+    @MainActor
+    func testSalarySettingsPersistToInjectedSuiteAndReload() {
+        let store = makeStore()
+        store.salaryConfig.companyName = "示例公司"
+        store.salaryConfig.monthlySalary = 28_000
+        store.salaryConfig.salaryMonths = 14
+        store.salaryConfig.currency = .usd
+        store.salaryConfig.privacyMasked = true
+
+        XCTAssertNotNil(defaults.data(forKey: "dev.cashflow.salaryConfig.v1"))
+
+        let reloaded = makeStore()
+        XCTAssertEqual(reloaded.salaryConfig.companyName, "示例公司")
+        XCTAssertEqual(reloaded.salaryConfig.monthlySalary, 28_000, accuracy: 0.001)
+        XCTAssertEqual(reloaded.salaryConfig.salaryMonths, 14, accuracy: 0.001)
+        XCTAssertEqual(reloaded.salaryConfig.currency, .usd)
+        XCTAssertTrue(reloaded.salaryConfig.privacyMasked)
+        XCTAssertEqual(reloaded.monthlySalaryText, "28000")
+    }
+
+    @MainActor
+    func testPersistenceDisabledDoesNotWriteInjectedSuite() {
+        let store = makeStore(persist: false)
+        store.salaryConfig.monthlySalary = 12_000
+        XCTAssertNil(defaults.data(forKey: "dev.cashflow.salaryConfig.v1"))
+    }
+
+    @MainActor
+    func testMarketConfigPersistsIndependentlyOfSalaryConfig() {
+        let store = makeStore()
+        store.marketConfig.enabled = true
+        store.marketConfig.connectionMode = .custom
+        store.marketConfig.command = "mock-mcp"
+
+        let reloaded = makeStore()
+        XCTAssertTrue(reloaded.marketConfig.enabled)
+        XCTAssertEqual(reloaded.marketConfig.connectionMode, .custom)
+        XCTAssertEqual(reloaded.marketConfig.command, "mock-mcp")
+        XCTAssertEqual(reloaded.salaryConfig.monthlySalary, 0)
+    }
+
+    @MainActor
+    func testUpdateMonthlySalaryParsesCommaSeparatedInput() {
+        let store = makeStore()
+        store.updateMonthlySalary(from: "32,000")
+        XCTAssertEqual(store.salaryConfig.monthlySalary, 32_000, accuracy: 0.001)
+        XCTAssertEqual(store.monthlySalaryText, "32,000")
+
+        store.updateMonthlySalary(from: "not-a-number")
+        XCTAssertEqual(store.salaryConfig.monthlySalary, 32_000, accuracy: 0.001)
+
+        store.updateMonthlySalary(from: "")
+        XCTAssertEqual(store.salaryConfig.monthlySalary, 0)
+    }
+
+    @MainActor
+    func testSalaryMonthsQuickPickAndManualEdit() {
+        let store = makeStore()
+        store.setSalaryMonthsQuick(15)
+        XCTAssertEqual(store.salaryConfig.salaryMonths, 15, accuracy: 0.001)
+        XCTAssertEqual(store.salaryMonthsText, "15")
+
+        store.updateSalaryMonths(from: "14.5")
+        XCTAssertEqual(store.salaryConfig.salaryMonths, 14.5, accuracy: 0.001)
+
+        store.updateSalaryMonths(from: "120")
+        XCTAssertEqual(store.salaryConfig.salaryMonths, 14.5, accuracy: 0.001)
+    }
+
+    @MainActor
+    func testSnapshotUsesCurrentSalaryConfig() {
+        let store = makeStore()
+        store.salaryConfig.monthlySalary = 30_000
+        store.salaryConfig.salaryMonths = 12
+        store.salaryConfig.startMode = .year
+        store.salaryConfig.initialAmount = 1_000
+
+        let snap = store.snapshot(at: Date())
+        XCTAssertEqual(snap.annualTotal, 360_000, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(snap.yearEarned, 0)
+        XCTAssertEqual(snap.totalEarned, snap.yearEarned + 1_000, accuracy: 0.01)
+    }
+
+    @MainActor
+    func testSelectHeroPeriodUpdatesMenuBarModeUnlessIconOnly() {
+        let store = makeStore()
+        store.salaryConfig.monthlySalary = 24_000
+        store.salaryConfig.menuBarMode = .total
+
+        store.selectHeroPeriod(.month)
+        XCTAssertEqual(store.salaryConfig.selectedHeroPeriod, .month)
+        XCTAssertEqual(store.salaryConfig.menuBarMode, .month)
+
+        store.salaryConfig.menuBarMode = .iconOnly
+        store.selectHeroPeriod(.year)
+        XCTAssertEqual(store.salaryConfig.selectedHeroPeriod, .year)
+        XCTAssertEqual(store.salaryConfig.menuBarMode, .iconOnly)
+    }
+
+    @MainActor
+    func testSetMenuBarModeSyncsHeroPeriod() {
+        let store = makeStore()
+        store.setMenuBarMode(.today)
+        XCTAssertEqual(store.salaryConfig.selectedHeroPeriod, .today)
+        XCTAssertEqual(store.salaryConfig.menuBarMode, .today)
+
+        store.setMenuBarMode(.iconOnly)
+        XCTAssertEqual(store.salaryConfig.selectedHeroPeriod, .today)
+        XCTAssertEqual(store.salaryConfig.menuBarMode, .iconOnly)
+    }
+
+    @MainActor
+    func testCurrencySwitchChangesMenuBarFormatting() {
+        let store = makeStore()
+        store.salaryConfig.monthlySalary = 12_000
+        store.salaryConfig.salaryMonths = 12
+        store.salaryConfig.startMode = .year
+        store.setMenuBarMode(.year)
+
+        store.salaryConfig.currency = .cny
+        store.refreshMenuBarDisplay()
+        XCTAssertTrue(store.menuBarText.hasPrefix("¥"), store.menuBarText)
+
+        store.salaryConfig.currency = .usd
+        store.refreshMenuBarDisplay()
+        XCTAssertTrue(store.menuBarText.hasPrefix("$"), store.menuBarText)
+    }
+
+    @MainActor
+    func testPrivacyMaskHidesMenuBarAmountAndTogglesBack() {
+        let store = makeStore()
+        store.salaryConfig.monthlySalary = 18_000
+        store.salaryConfig.currency = .cny
+        store.setMenuBarMode(.year)
+        store.refreshMenuBarDisplay()
+        let visible = store.menuBarText
+        XCTAssertFalse(visible.contains("•"))
+
+        store.togglePrivacy()
+        XCTAssertTrue(store.salaryConfig.privacyMasked)
+        XCTAssertEqual(store.menuBarText, CurrencyOption.cny.masked())
+
+        store.setMenuBarMode(.iconOnly)
+        XCTAssertEqual(store.menuBarText, "••••")
+
+        store.togglePrivacy()
+        XCTAssertFalse(store.salaryConfig.privacyMasked)
+        store.setMenuBarMode(.year)
+        XCTAssertEqual(store.menuBarText, visible)
+    }
+
+    @MainActor
+    func testSelectBuiltInLogoUpdatesResolvedLogoWithoutTouchingAppSupport() {
+        let store = makeStore()
+        store.selectBuiltInLogo("apple")
+        XCTAssertEqual(store.salaryConfig.selectedLogoID, "apple")
+        XCTAssertEqual(store.resolvedLogo?.id, "apple")
+        XCTAssertNil(store.customLogoImage)
+    }
+}
