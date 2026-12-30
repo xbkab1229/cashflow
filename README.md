@@ -90,7 +90,7 @@ Click any held stock to open an in-card chart view featuring:
 
 ## Security & Privacy Model
 
-Cashflow enforces minimal privilege in [`MCPReadOnlyPolicy`](./Sources/CashflowCore/MCPClient.swift) **before any request leaves your Mac**:
+Cashflow enforces minimal privilege in [`MCPReadOnlyPolicy`](./Sources/CashflowCore/MCPReadOnlyPolicy.swift) **before any request leaves your Mac**:
 
 | Status | Tools |
 | :--- | :--- |
@@ -134,18 +134,29 @@ Cashflow/
 │   │   ├── EarningsCalculator.swift
 │   │   ├── CompanyLogoLibrary.swift
 │   │   ├── L10n.swift
+│   │   ├── MarketModels.swift       # Quotes, positions, charts, sessions
 │   │   ├── MCPOAuth.swift           # OAuth 2.1 + PKCE + loopback server
-│   │   └── MCPClient.swift          # Session reuse + allowlist + parsers
+│   │   ├── MCPReadOnlyPolicy.swift  # 7-tool read-only allowlist
+│   │   ├── MCPClientError.swift
+│   │   ├── LongbridgeResponseParser.swift
+│   │   └── MCPClient.swift          # HTTP/stdio session reuse
 │   └── Cashflow/                    # macOS menu bar application
 │       ├── CashflowApp.swift
 │       ├── StatusBarController.swift
 │       ├── CashflowStore.swift
-│       ├── PopoverContentView.swift
+│       ├── PopoverContentView.swift # Panel composition root
+│       ├── PopoverChromeViews.swift
+│       ├── SalaryPanelViews.swift
+│       ├── HoldingsPanelViews.swift
+│       ├── LogoPickerSheet.swift
+│       ├── SettingsPanelViews.swift
 │       ├── ProStockChartView.swift
 │       ├── CompanyLogoView.swift
 │       ├── GoogleTheme.swift
 │       └── Resources/Logos/         # 20 normalized 128×128 company logos
-├── Tests/CashflowCoreTests/         # XCTest suite
+├── Tests/
+│   ├── CashflowCoreTests/           # XCTest suite for CashflowCore
+│   └── CashflowTests/               # XCTest suite for CashflowStore
 ├── scripts/build-app.sh             # Packages & ad-hoc signs build/Cashflow.app
 └── docs/assets/                     # 2x Retina README previews
 ```

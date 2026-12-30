@@ -89,7 +89,7 @@
 
 ## 安全与隐私说明
 
-Cashflow 在 [`MCPReadOnlyPolicy`](./Sources/CashflowCore/MCPClient.swift) 中于传输层之前执行最小权限校验：
+Cashflow 在 [`MCPReadOnlyPolicy`](./Sources/CashflowCore/MCPReadOnlyPolicy.swift) 中于传输层之前执行最小权限校验：
 
 | 状态 | 接口范围 |
 | :--- | :--- |
@@ -133,18 +133,29 @@ Cashflow/
 │   │   ├── EarningsCalculator.swift
 │   │   ├── CompanyLogoLibrary.swift
 │   │   ├── L10n.swift
+│   │   ├── MarketModels.swift       # 行情、持仓、图表与交易时段
 │   │   ├── MCPOAuth.swift           # OAuth 2.1 + PKCE + 回环回调
-│   │   └── MCPClient.swift          # 会话复用 + 白名单 + 解析器
+│   │   ├── MCPReadOnlyPolicy.swift  # 7 工具只读白名单
+│   │   ├── MCPClientError.swift
+│   │   ├── LongbridgeResponseParser.swift
+│   │   └── MCPClient.swift          # HTTP/stdio 会话复用
 │   └── Cashflow/                    # macOS 顶栏应用
 │       ├── CashflowApp.swift
 │       ├── StatusBarController.swift
 │       ├── CashflowStore.swift
-│       ├── PopoverContentView.swift
+│       ├── PopoverContentView.swift # 面板组装入口
+│       ├── PopoverChromeViews.swift
+│       ├── SalaryPanelViews.swift
+│       ├── HoldingsPanelViews.swift
+│       ├── LogoPickerSheet.swift
+│       ├── SettingsPanelViews.swift
 │       ├── ProStockChartView.swift
 │       ├── CompanyLogoView.swift
 │       ├── GoogleTheme.swift
 │       └── Resources/Logos/         # 20 家公司 128×128 规范化图标
-├── Tests/CashflowCoreTests/         # XCTest 单元测试
+├── Tests/
+│   ├── CashflowCoreTests/           # CashflowCore 单元测试
+│   └── CashflowTests/               # CashflowStore 单元测试
 ├── scripts/build-app.sh             # 打包与 ad-hoc 签名
 └── docs/assets/                     # 2x Retina 预览截图
 ```

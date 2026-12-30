@@ -30,6 +30,7 @@ Cashflow/
 │   ├── CashflowCore/                # Pure Swift domain library (unit-tested)
 │   └── Cashflow/                    # AppKit/SwiftUI macOS menu bar app
 ├── Tests/CashflowCoreTests/         # XCTest suite for CashflowCore
+├── Tests/CashflowTests/             # XCTest suite for CashflowStore
 ├── scripts/build-app.sh             # Builds & ad-hoc signs build/Cashflow.app
 └── docs/assets/                     # Rendered 2x Retina preview PNGs
 ```
