@@ -190,7 +190,7 @@ public enum CompanyLogoLibrary {
             assetName: "tesla",
             keywords: ["tesla", "特斯拉", "tsla"],
             accentHex: "#E82127"
-        )
+        ),
     ]
 
     public static func logo(for id: String?) -> CompanyLogoItem? {

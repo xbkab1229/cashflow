@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 enum CashflowMotion {
     /// Critically damped — glides briskly with zero bounce or wobble.
@@ -19,7 +19,10 @@ extension Color {
         let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var int: UInt64 = 0
         Scanner(string: cleaned).scanHexInt64(&int)
-        let r, g, b, a: UInt64
+        let r: UInt64
+        let g: UInt64
+        let b: UInt64
+        let a: UInt64
         switch cleaned.count {
         case 6:
             (a, r, g, b) = (255, (int >> 16) & 0xFF, (int >> 8) & 0xFF, int & 0xFF)
@@ -212,7 +215,9 @@ struct SlidingSegmentedControl<Option: Hashable>: View {
 
                         Text(title(option))
                             .font(.system(size: fontSize, weight: isSelected ? .semibold : .medium))
-                            .foregroundStyle(isSelected ? palette.text : (isHovered ? palette.text.opacity(0.85) : palette.muted))
+                            .foregroundStyle(
+                                isSelected ? palette.text : (isHovered ? palette.text.opacity(0.85) : palette.muted)
+                            )
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)

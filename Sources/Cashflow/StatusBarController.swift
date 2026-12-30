@@ -1,7 +1,7 @@
 import AppKit
-import SwiftUI
-import QuartzCore
 import CashflowCore
+import QuartzCore
+import SwiftUI
 
 enum PanelMetrics {
     static let width: CGFloat = 372
@@ -150,25 +150,37 @@ final class StatusBarController: NSObject {
         }
 
         let attr = NSMutableAttributedString()
-        attr.append(NSAttributedString(string: " ", attributes: [
-            .font: NSFont.systemFont(ofSize: 6)
-        ]))
-        if !prefix.isEmpty {
-            attr.append(NSAttributedString(string: prefix, attributes: [
-                .font: NSFont.systemFont(ofSize: 11.5, weight: .medium),
-                .foregroundColor: NSColor.secondaryLabelColor
-            ]))
-            if !text.isEmpty {
-                attr.append(NSAttributedString(string: " ", attributes: [
-                    .font: NSFont.systemFont(ofSize: 10)
+        attr.append(
+            NSAttributedString(
+                string: " ",
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: 6)
                 ]))
+        if !prefix.isEmpty {
+            attr.append(
+                NSAttributedString(
+                    string: prefix,
+                    attributes: [
+                        .font: NSFont.systemFont(ofSize: 11.5, weight: .medium),
+                        .foregroundColor: NSColor.secondaryLabelColor,
+                    ]))
+            if !text.isEmpty {
+                attr.append(
+                    NSAttributedString(
+                        string: " ",
+                        attributes: [
+                            .font: NSFont.systemFont(ofSize: 10)
+                        ]))
             }
         }
         if !text.isEmpty {
-            attr.append(NSAttributedString(string: text, attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium),
-                .foregroundColor: NSColor.labelColor
-            ]))
+            attr.append(
+                NSAttributedString(
+                    string: text,
+                    attributes: [
+                        .font: NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium),
+                        .foregroundColor: NSColor.labelColor,
+                    ]))
         }
         button.attributedTitle = attr
     }
@@ -223,18 +235,20 @@ final class StatusBarController: NSObject {
         stopMonitors()
         syncHoldingsVisibility()
 
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.09
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0.0
-        }, completionHandler: { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self, self.isAnimatingOut else { return }
-                self.isAnimatingOut = false
-                self.panel.orderOut(nil)
-                self.panel.alphaValue = 1.0
-            }
-        })
+        NSAnimationContext.runAnimationGroup(
+            { ctx in
+                ctx.duration = 0.09
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                panel.animator().alphaValue = 0.0
+            },
+            completionHandler: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.isAnimatingOut else { return }
+                    self.isAnimatingOut = false
+                    self.panel.orderOut(nil)
+                    self.panel.alphaValue = 1.0
+                }
+            })
     }
 
     private func resizePanel(toHeight newHeight: CGFloat) {
@@ -253,7 +267,8 @@ final class StatusBarController: NSObject {
 
     private func computeFrame(height: CGFloat) -> NSRect {
         guard let button = statusItem.button,
-              let btnWindow = button.window else {
+            let btnWindow = button.window
+        else {
             return NSRect(x: panel.frame.origin.x, y: panel.frame.origin.y, width: PanelMetrics.width, height: height)
         }
 
@@ -274,12 +289,14 @@ final class StatusBarController: NSObject {
 
     private func startMonitors() {
         stopMonitors()
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
+            [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.panel.isVisible, !self.isAnimatingOut else { return }
                 let mouseLoc = NSEvent.mouseLocation
                 if let btnWindow = self.statusItem.button?.window,
-                   let button = self.statusItem.button {
+                    let button = self.statusItem.button
+                {
                     let btnRect = btnWindow.convertToScreen(button.convert(button.bounds, to: nil))
                     if btnRect.contains(mouseLoc) {
                         return
@@ -368,7 +385,8 @@ final class StatusBarController: NSObject {
         maskItem.target = self
         menu.addItem(maskItem)
 
-        let settingsItem = NSMenuItem(title: t.menuOpenSettings, action: #selector(menuOpenSettings), keyEquivalent: ",")
+        let settingsItem = NSMenuItem(
+            title: t.menuOpenSettings, action: #selector(menuOpenSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
 

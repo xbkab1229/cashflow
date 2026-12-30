@@ -93,7 +93,8 @@ public enum CurrencyOption: String, CaseIterable, Codable, Identifiable, Sendabl
         let digits = overrideFractionDigits ?? fractionDigits
         let safeValue = value.isFinite ? value : 0
         let formatted = format(safeValue, overrideFractionDigits: digits)
-        let withoutSymbol = formatted.hasPrefix(symbol)
+        let withoutSymbol =
+            formatted.hasPrefix(symbol)
             ? String(formatted.dropFirst(symbol.count))
             : formatted
         if digits > 0, let dotIdx = withoutSymbol.lastIndex(of: ".") {
@@ -179,7 +180,8 @@ public struct SalaryConfig: Codable, Sendable, Equatable {
         initialAmount: Double = 0,
         currency: CurrencyOption = .cny,
         startMode: StartAnchorMode = .year,
-        customStartDate: Date = Calendar.current.date(from: Calendar.current.dateComponents([.year], from: Date())) ?? Date(),
+        customStartDate: Date = Calendar.current.date(from: Calendar.current.dateComponents([.year], from: Date()))
+            ?? Date(),
         selectedHeroPeriod: EarningsPeriod = .today,
         menuBarMode: MenuBarDisplayMode = .total,
         appearance: AppearancePreference = .system,
@@ -210,7 +212,8 @@ public struct SalaryConfig: Codable, Sendable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        let defaultYearStart = Calendar.current.date(from: Calendar.current.dateComponents([.year], from: Date())) ?? Date()
+        let defaultYearStart =
+            Calendar.current.date(from: Calendar.current.dateComponents([.year], from: Date())) ?? Date()
         self.companyName = try c.decodeIfPresent(String.self, forKey: .companyName) ?? ""
         self.selectedLogoID = try c.decodeIfPresent(String.self, forKey: .selectedLogoID)
         self.monogramColorHex = try c.decodeIfPresent(String.self, forKey: .monogramColorHex) ?? "#1A73E8"
@@ -320,7 +323,8 @@ public struct MarketConfig: Codable, Sendable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
         if let rawMode = try c.decodeIfPresent(String.self, forKey: .connectionMode),
-           let decodedMode = MarketConnectionMode(rawValue: rawMode) {
+            let decodedMode = MarketConnectionMode(rawValue: rawMode)
+        {
             self.connectionMode = decodedMode
         } else {
             self.connectionMode = .longbridgeOAuth

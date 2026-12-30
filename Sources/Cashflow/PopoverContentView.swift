@@ -1,6 +1,6 @@
-import SwiftUI
 import AppKit
 import CashflowCore
+import SwiftUI
 
 enum PopoverTab: String, CaseIterable, Hashable {
     case salary
@@ -112,7 +112,8 @@ struct PopoverContentView: View {
 
             // In-card Longbridge Holding Detail Sheet (zero window resizing!)
             if let symbol = nav.selectedHoldingSymbol,
-               let holding = store.holdings.first(where: { $0.symbol == symbol }) {
+                let holding = store.holdings.first(where: { $0.symbol == symbol })
+            {
                 holdingDetailSheet(holding: holding)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                     .zIndex(12)
@@ -302,9 +303,15 @@ struct PopoverContentView: View {
                                     .monospacedDigit()
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 28)
-                                    .background(active ? palette.accentBg : palette.background, in: RoundedRectangle(cornerRadius: 7))
+                                    .background(
+                                        active ? palette.accentBg : palette.background,
+                                        in: RoundedRectangle(cornerRadius: 7)
+                                    )
                                     .foregroundStyle(active ? palette.accentText : palette.muted)
-                                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(active ? palette.accent : palette.border, lineWidth: 0.75))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7).strokeBorder(
+                                            active ? palette.accent : palette.border, lineWidth: 0.75)
+                                    )
                                     .contentShape(RoundedRectangle(cornerRadius: 7))
                             }
                             .buttonStyle(SolidPressButtonStyle())
@@ -324,7 +331,10 @@ struct PopoverContentView: View {
             .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
 
             Button {
-                let cleanedSalary = Double(onboardingSalary.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)) ?? 0
+                let cleanedSalary =
+                    Double(
+                        onboardingSalary.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces))
+                    ?? 0
                 let cleanedMonths = Double(onboardingMonths.trimmingCharacters(in: .whitespaces)) ?? 12
                 withAnimation(CashflowMotion.contentFade) {
                     store.salaryConfig.companyName = onboardingCompany.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -390,12 +400,14 @@ struct PopoverContentView: View {
                                 .foregroundStyle(palette.muted)
                         }
                         Spacer()
-                        Text(period == .total
-                             ? l10n.anchorCaption(config.startMode, customDate: config.customStartDate)
-                             : l10n.periodProgressText(period, percent: progressPct))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(palette.subtle)
-                            .monospacedDigit()
+                        Text(
+                            period == .total
+                                ? l10n.anchorCaption(config.startMode, customDate: config.customStartDate)
+                                : l10n.periodProgressText(period, percent: progressPct)
+                        )
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(palette.subtle)
+                        .monospacedDigit()
                     }
 
                     // Split-Typography Hero Amount (Click to Copy)
@@ -460,11 +472,14 @@ struct PopoverContentView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.up.right")
                                 .font(.system(size: 9.5, weight: .bold))
-                            Text(masked
-                                 ? "+\(c.symbol) •••"
-                                 : l10n.perSecondRate(c.format(snap.perSecond, overrideFractionDigits: c.rateFractionDigits)))
-                                .font(.system(size: 10.5, weight: .medium))
-                                .monospacedDigit()
+                            Text(
+                                masked
+                                    ? "+\(c.symbol) •••"
+                                    : l10n.perSecondRate(
+                                        c.format(snap.perSecond, overrideFractionDigits: c.rateFractionDigits))
+                            )
+                            .font(.system(size: 10.5, weight: .medium))
+                            .monospacedDigit()
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2.5)
@@ -474,23 +489,27 @@ struct PopoverContentView: View {
                         Spacer()
 
                         if period == .total {
-                            Text(masked
-                                 ? l10n.totalBreakdown(initial: "\(c.symbol)••", added: "\(c.symbol)••")
-                                 : l10n.totalBreakdown(
-                                    initial: compactMoney(config.initialAmount, currency: c),
-                                    added: compactMoney(snap.cumulativeNewEarned, currency: c)
-                                 ))
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(palette.subtle)
-                                .monospacedDigit()
-                                .lineLimit(1)
+                            Text(
+                                masked
+                                    ? l10n.totalBreakdown(initial: "\(c.symbol)••", added: "\(c.symbol)••")
+                                    : l10n.totalBreakdown(
+                                        initial: compactMoney(config.initialAmount, currency: c),
+                                        added: compactMoney(snap.cumulativeNewEarned, currency: c)
+                                    )
+                            )
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(palette.subtle)
+                            .monospacedDigit()
+                            .lineLimit(1)
                         } else {
-                            Text(masked
-                                 ? "\(l10n.metricDay) \(c.symbol)•••"
-                                 : "\(l10n.metricDay) \(c.format(snap.perDay, overrideFractionDigits: 0))")
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(palette.subtle)
-                                .monospacedDigit()
+                            Text(
+                                masked
+                                    ? "\(l10n.metricDay) \(c.symbol)•••"
+                                    : "\(l10n.metricDay) \(c.format(snap.perDay, overrideFractionDigits: 0))"
+                            )
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(palette.subtle)
+                            .monospacedDigit()
                         }
                     }
                 }
@@ -516,9 +535,18 @@ struct PopoverContentView: View {
 
                 // Interactive 3-Card Horizon Glance Strip (Today | Month | YTD)
                 HStack(spacing: 8) {
-                    horizonCard(period: .today, value: masked ? c.masked(dots: "•••") : compactMoney(snap.todayEarned, currency: c), active: period == .today)
-                    horizonCard(period: .month, value: masked ? c.masked(dots: "•••") : compactMoney(snap.monthEarned, currency: c), active: period == .month)
-                    horizonCard(period: .year, value: masked ? c.masked(dots: "•••") : compactMoney(snap.yearEarned, currency: c), active: period == .year)
+                    horizonCard(
+                        period: .today,
+                        value: masked ? c.masked(dots: "•••") : compactMoney(snap.todayEarned, currency: c),
+                        active: period == .today)
+                    horizonCard(
+                        period: .month,
+                        value: masked ? c.masked(dots: "•••") : compactMoney(snap.monthEarned, currency: c),
+                        active: period == .month)
+                    horizonCard(
+                        period: .year,
+                        value: masked ? c.masked(dots: "•••") : compactMoney(snap.yearEarned, currency: c),
+                        active: period == .year)
                 }
 
                 // Compact 4-Column Velocity Strip (Hourly | Daily | Monthly Avg | Annual)
@@ -527,9 +555,13 @@ struct PopoverContentView: View {
                     Rectangle().fill(palette.divider).frame(width: 1, height: 24)
                     velocityCell(title: l10n.metricDay, value: masked ? "••" : compactMoney(snap.perDay, currency: c))
                     Rectangle().fill(palette.divider).frame(width: 1, height: 24)
-                    velocityCell(title: l10n.metricMonthAvg, value: masked ? "••" : compactMoney(snap.perMonthAverage, currency: c))
+                    velocityCell(
+                        title: l10n.metricMonthAvg,
+                        value: masked ? "••" : compactMoney(snap.perMonthAverage, currency: c))
                     Rectangle().fill(palette.divider).frame(width: 1, height: 24)
-                    velocityCell(title: l10n.metricAnnual(config.formattedMonths), value: masked ? "••" : compactMoney(snap.annualTotal, currency: c))
+                    velocityCell(
+                        title: l10n.metricAnnual(config.formattedMonths),
+                        value: masked ? "••" : compactMoney(snap.annualTotal, currency: c))
                 }
                 .padding(.vertical, 9)
                 .background(palette.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -563,10 +595,15 @@ struct PopoverContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
-            .background(active ? palette.accentBg.opacity(0.65) : palette.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .background(
+                active ? palette.accentBg.opacity(0.65) : palette.surface,
+                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(active ? palette.accent.opacity(0.55) : palette.border.opacity(0.55), lineWidth: active ? 1.2 : 0.75)
+                    .strokeBorder(
+                        active ? palette.accent.opacity(0.55) : palette.border.opacity(0.55),
+                        lineWidth: active ? 1.2 : 0.75)
             )
             .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
@@ -605,7 +642,8 @@ struct PopoverContentView: View {
 
     private var activeHoldingsCurrency: String? {
         if let selected = store.selectedHoldingsCurrency,
-           store.holdingsSummaries.contains(where: { $0.currency == selected }) {
+            store.holdingsSummaries.contains(where: { $0.currency == selected })
+        {
             return selected
         }
         return store.holdingsSummaries.first?.currency
@@ -645,15 +683,20 @@ struct PopoverContentView: View {
                             Circle()
                                 .fill(session.isActiveSession ? palette.green : palette.subtle)
                                 .frame(width: 5.5, height: 5.5)
-                            Text(store.isLivePolling && session.isActiveSession
-                                 ? "\(session.market) · \(l10n.liveBadge)"
-                                 : "\(session.market) · \(l10n.sessionStatus(session.tradeStatus))")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(store.isLivePolling && session.isActiveSession ? palette.green : palette.muted)
+                            Text(
+                                store.isLivePolling && session.isActiveSession
+                                    ? "\(session.market) · \(l10n.liveBadge)"
+                                    : "\(session.market) · \(l10n.sessionStatus(session.tradeStatus))"
+                            )
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(
+                                store.isLivePolling && session.isActiveSession ? palette.green : palette.muted)
                         }
                         .padding(.horizontal, 6.5)
                         .padding(.vertical, 2)
-                        .background(store.isLivePolling && session.isActiveSession ? palette.greenBg : palette.surface, in: Capsule())
+                        .background(
+                            store.isLivePolling && session.isActiveSession ? palette.greenBg : palette.surface,
+                            in: Capsule())
                     }
                 }
                 Spacer()
@@ -774,7 +817,9 @@ struct PopoverContentView: View {
                             .foregroundStyle(palette.primaryButtonText)
                             .frame(maxWidth: .infinity)
                             .frame(height: 36)
-                            .background(palette.primaryButtonBg, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .background(
+                                palette.primaryButtonBg, in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            )
                             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         }
                         .buttonStyle(SolidPressButtonStyle(pressedOpacity: 0.85))
@@ -910,13 +955,15 @@ struct PopoverContentView: View {
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(palette.subtle)
                     } else {
-                        Text("\(formatSignedMoney(summary.totalUnrealizedPnL, prefix: summary.currencyPrefix)) (\(String(format: "%@%.1f%%", summary.isPositionUp ? "+" : "", summary.totalUnrealizedPnLRate)))")
-                            .font(.system(size: 10, weight: .semibold))
-                            .monospacedDigit()
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(totalBg, in: Capsule())
-                            .foregroundStyle(totalColor)
+                        Text(
+                            "\(formatSignedMoney(summary.totalUnrealizedPnL, prefix: summary.currencyPrefix)) (\(String(format: "%@%.1f%%", summary.isPositionUp ? "+" : "", summary.totalUnrealizedPnLRate)))"
+                        )
+                        .font(.system(size: 10, weight: .semibold))
+                        .monospacedDigit()
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(totalBg, in: Capsule())
+                        .foregroundStyle(totalColor)
                     }
                 }
                 Spacer(minLength: 2)
@@ -934,7 +981,9 @@ struct PopoverContentView: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
         .background(palette.surface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(palette.border.opacity(0.55), lineWidth: 0.75))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(
+                palette.border.opacity(0.55), lineWidth: 0.75))
     }
 
     private func holdingRow(_ h: HoldingItem) -> some View {
@@ -961,23 +1010,28 @@ struct PopoverContentView: View {
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 1.5) {
-                    Text(masked ? "\(h.currencyPrefix)••••" : formatMoneyWithCommas(h.marketValue, prefix: h.currencyPrefix))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(masked ? palette.text : valueColor)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .animation(CashflowMotion.micro, value: tick)
-                    Text(masked
-                         ? String(format: "%@%.1f%%", h.isPositionUp ? "+" : "", h.unrealizedPnLRate)
-                         : "\(formatSignedMoney(h.unrealizedPnL, prefix: h.currencyPrefix)) (\(String(format: "%@%.1f%%", h.isPositionUp ? "+" : "", h.unrealizedPnLRate)))")
-                        .font(.system(size: 9.5, weight: .medium))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(pnlBg, in: Capsule())
-                        .foregroundStyle(pnlColor)
+                    Text(
+                        masked
+                            ? "\(h.currencyPrefix)••••" : formatMoneyWithCommas(h.marketValue, prefix: h.currencyPrefix)
+                    )
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(masked ? palette.text : valueColor)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(CashflowMotion.micro, value: tick)
+                    Text(
+                        masked
+                            ? String(format: "%@%.1f%%", h.isPositionUp ? "+" : "", h.unrealizedPnLRate)
+                            : "\(formatSignedMoney(h.unrealizedPnL, prefix: h.currencyPrefix)) (\(String(format: "%@%.1f%%", h.isPositionUp ? "+" : "", h.unrealizedPnLRate)))"
+                    )
+                    .font(.system(size: 9.5, weight: .medium))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(pnlBg, in: Capsule())
+                    .foregroundStyle(pnlColor)
                 }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9.5, weight: .semibold))
@@ -1062,11 +1116,13 @@ struct PopoverContentView: View {
                     }
 
                     HStack(spacing: 6) {
-                        Text(String(
-                            format: "%@%.2f (%@%.2f%%)",
-                            h.isTodayUp ? "+" : "", h.changeValue,
-                            h.isTodayUp ? "+" : "", h.changeRate
-                        ))
+                        Text(
+                            String(
+                                format: "%@%.2f (%@%.2f%%)",
+                                h.isTodayUp ? "+" : "", h.changeValue,
+                                h.isTodayUp ? "+" : "", h.changeRate
+                            )
+                        )
                         .font(.system(size: 10.5, weight: .semibold))
                         .monospacedDigit()
                         .padding(.horizontal, 7.5)
@@ -1075,12 +1131,14 @@ struct PopoverContentView: View {
                         .foregroundStyle(todayColor)
 
                         if let extLabel = h.extendedSessionLabel, let extPrice = h.extendedPrice {
-                            Text(masked
-                                 ? "\(localizeExtended(extLabel)) ••••"
-                                 : "\(localizeExtended(extLabel)) \(h.currencyPrefix)\(String(format: "%.2f", extPrice))")
-                                .font(.system(size: 10))
-                                .foregroundStyle(palette.muted)
-                                .monospacedDigit()
+                            Text(
+                                masked
+                                    ? "\(localizeExtended(extLabel)) ••••"
+                                    : "\(localizeExtended(extLabel)) \(h.currencyPrefix)\(String(format: "%.2f", extPrice))"
+                            )
+                            .font(.system(size: 10))
+                            .foregroundStyle(palette.muted)
+                            .monospacedDigit()
                         }
                     }
                 }
@@ -1165,7 +1223,9 @@ struct PopoverContentView: View {
         .background(palette.surface, in: RoundedRectangle(cornerRadius: 9))
     }
 
-    private func splitMoneyWithCommas(_ value: Double, prefix: String) -> (symbol: String, integer: String, fraction: String) {
+    private func splitMoneyWithCommas(_ value: Double, prefix: String) -> (
+        symbol: String, integer: String, fraction: String
+    ) {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.locale = Locale(identifier: "en_US")
@@ -1174,7 +1234,8 @@ struct PopoverContentView: View {
         formatter.decimalSeparator = "."
         formatter.minimumFractionDigits = 2
         formatter.maximumFractionDigits = 2
-        let formatted = formatter.string(from: NSNumber(value: value.isFinite ? value : 0)) ?? String(format: "%.2f", value)
+        let formatted =
+            formatter.string(from: NSNumber(value: value.isFinite ? value : 0)) ?? String(format: "%.2f", value)
         if let dot = formatted.lastIndex(of: ".") {
             return (prefix, String(formatted[..<dot]), String(formatted[dot...]))
         }
@@ -1302,7 +1363,10 @@ struct PopoverContentView: View {
                             .padding(.vertical, 5)
                             .background(
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(selected ? palette.accentBg.opacity(0.45) : (hovered ? palette.surfaceHover : Color.clear))
+                                    .fill(
+                                        selected
+                                            ? palette.accentBg.opacity(0.45)
+                                            : (hovered ? palette.surfaceHover : Color.clear))
                             )
                             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         }
@@ -1525,9 +1589,14 @@ struct PopoverContentView: View {
                                 .monospacedDigit()
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 28)
-                                .background(active ? palette.accentBg : palette.surface, in: RoundedRectangle(cornerRadius: 7))
+                                .background(
+                                    active ? palette.accentBg : palette.surface, in: RoundedRectangle(cornerRadius: 7)
+                                )
                                 .foregroundStyle(active ? palette.accentText : palette.muted)
-                                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(active ? palette.accent : palette.border, lineWidth: 0.75))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7).strokeBorder(
+                                        active ? palette.accent : palette.border, lineWidth: 0.75)
+                                )
                                 .contentShape(RoundedRectangle(cornerRadius: 7))
                         }
                         .buttonStyle(SolidPressButtonStyle())
@@ -1798,7 +1867,9 @@ struct PopoverContentView: View {
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
                                 .background(palette.background, in: RoundedRectangle(cornerRadius: 7))
-                                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(palette.border, lineWidth: 0.75))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7).strokeBorder(palette.border, lineWidth: 0.75)
+                                )
                                 .contentShape(RoundedRectangle(cornerRadius: 7))
                         }
                         .buttonStyle(SolidPressButtonStyle())
@@ -1913,7 +1984,8 @@ struct PopoverContentView: View {
                                 .padding(.horizontal, 11)
                                 .padding(.vertical, 6)
                                 .hoverSurface(idle: palette.surface, hover: palette.surfaceHover, cornerRadius: 8)
-                                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.border, lineWidth: 0.75))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8).strokeBorder(palette.border, lineWidth: 0.75))
                             }
                             .buttonStyle(SolidPressButtonStyle())
                             .disabled(store.isTestingConnection)

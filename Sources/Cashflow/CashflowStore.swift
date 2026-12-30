@@ -1,10 +1,10 @@
-import Foundation
 import AppKit
+import CashflowCore
+import Foundation
 import Observation
-import os
 import ServiceManagement
 import UniformTypeIdentifiers
-import CashflowCore
+import os
 
 @MainActor
 @Observable
@@ -92,8 +92,9 @@ final class CashflowStore {
 
         let loadedSalary: SalaryConfig
         if enablePersistenceAndTicker,
-           let data = defaults.data(forKey: salaryConfigKey),
-           let decoded = try? JSONDecoder().decode(SalaryConfig.self, from: data) {
+            let data = defaults.data(forKey: salaryConfigKey),
+            let decoded = try? JSONDecoder().decode(SalaryConfig.self, from: data)
+        {
             loadedSalary = decoded
         } else {
             loadedSalary = SalaryConfig()
@@ -102,8 +103,9 @@ final class CashflowStore {
 
         let loadedMarket: MarketConfig
         if enablePersistenceAndTicker,
-           let data = defaults.data(forKey: marketConfigKey),
-           let decoded = try? JSONDecoder().decode(MarketConfig.self, from: data) {
+            let data = defaults.data(forKey: marketConfigKey),
+            let decoded = try? JSONDecoder().decode(MarketConfig.self, from: data)
+        {
             loadedMarket = decoded
         } else {
             loadedMarket = MarketConfig()
@@ -284,7 +286,8 @@ final class CashflowStore {
 
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url,
-           let image = NSImage(contentsOf: url) {
+            let image = NSImage(contentsOf: url)
+        {
             saveCustomLogo(image)
             salaryConfig.selectedLogoID = nil
             customLogoImage = image
@@ -419,7 +422,8 @@ final class CashflowStore {
 
     func disconnectOAuth(providerKey: String? = nil) {
         let key = providerKey ?? marketConfig.activeProviderKey
-        let existing = (oauthTokenSet?.providerKey == key)
+        let existing =
+            (oauthTokenSet?.providerKey == key)
             ? oauthTokenSet
             : MCPOAuthTokenStore.load(providerKey: key)
 
@@ -456,7 +460,10 @@ final class CashflowStore {
             return nil
         }
         let key = marketConfig.activeProviderKey
-        guard var current = (oauthTokenSet?.providerKey == key ? oauthTokenSet : MCPOAuthTokenStore.load(providerKey: key)) else {
+        guard
+            var current =
+                (oauthTokenSet?.providerKey == key ? oauthTokenSet : MCPOAuthTokenStore.load(providerKey: key))
+        else {
             return nil
         }
         if current.isExpired() {
@@ -491,7 +498,8 @@ final class CashflowStore {
                     let refreshed = try await oauthClient.refresh(tokenSet: existing)
                     MCPOAuthTokenStore.save(refreshed)
                     oauthTokenSet = refreshed
-                    let retry = try await mcpClient.testConnection(config: marketConfig, bearerToken: refreshed.accessToken)
+                    let retry = try await mcpClient.testConnection(
+                        config: marketConfig, bearerToken: refreshed.accessToken)
                     connectionTestLatencyMs = retry.latencyMs
                     if !retry.sessions.isEmpty {
                         sessions = retry.sessions
@@ -520,7 +528,8 @@ final class CashflowStore {
         guard marketConfig.isConfigured else { return }
         let cacheKey = chartCacheKey(symbol: symbol, timeframe: timeframe)
         if !force, let last = chartFetchedAt[cacheKey], Date().timeIntervalSince(last) < timeframe.cacheTTLSeconds {
-            let hasCached = timeframe == .intraday
+            let hasCached =
+                timeframe == .intraday
                 ? !(intradayPoints[symbol]?.isEmpty ?? true)
                 : !(candleBars[cacheKey]?.isEmpty ?? true)
             if hasCached { return }
@@ -542,39 +551,49 @@ final class CashflowStore {
                 let pts = try await mcpClient.fetchIntraday(config: marketConfig, symbol: symbol, bearerToken: token)
                 intradayPoints[symbol] = pts
             } else {
-                let bars = try await mcpClient.fetchCandlesticks(config: marketConfig, symbol: symbol, timeframe: timeframe, bearerToken: token)
+                let bars = try await mcpClient.fetchCandlesticks(
+                    config: marketConfig, symbol: symbol, timeframe: timeframe, bearerToken: token)
                 candleBars[cacheKey] = bars
             }
             chartFetchedAt[cacheKey] = Date()
             chartError = nil
         } catch MCPClientError.unauthorized {
             if let existing = oauthTokenSet,
-               let refreshed = try? await oauthClient.refresh(tokenSet: existing) {
+                let refreshed = try? await oauthClient.refresh(tokenSet: existing)
+            {
                 MCPOAuthTokenStore.save(refreshed)
                 oauthTokenSet = refreshed
                 do {
                     if timeframe == .intraday {
-                        let pts = try await mcpClient.fetchIntraday(config: marketConfig, symbol: symbol, bearerToken: refreshed.accessToken)
+                        let pts = try await mcpClient.fetchIntraday(
+                            config: marketConfig, symbol: symbol, bearerToken: refreshed.accessToken)
                         intradayPoints[symbol] = pts
                     } else {
-                        let bars = try await mcpClient.fetchCandlesticks(config: marketConfig, symbol: symbol, timeframe: timeframe, bearerToken: refreshed.accessToken)
+                        let bars = try await mcpClient.fetchCandlesticks(
+                            config: marketConfig, symbol: symbol, timeframe: timeframe,
+                            bearerToken: refreshed.accessToken)
                         candleBars[cacheKey] = bars
                     }
                     chartFetchedAt[cacheKey] = Date()
                     chartError = nil
                     return
                 } catch {
-                    chartLogger.error("loadChart retry failed for \(symbol, privacy: .public) [\(timeframe.rawValue, privacy: .public)]: \(error.localizedDescription, privacy: .public)")
+                    chartLogger.error(
+                        "loadChart retry failed for \(symbol, privacy: .public) [\(timeframe.rawValue, privacy: .public)]: \(error.localizedDescription, privacy: .public)"
+                    )
                     if !silent { chartError = error.localizedDescription }
                     return
                 }
             }
-            chartLogger.warning("loadChart unauthorized for \(symbol, privacy: .public) [\(timeframe.rawValue, privacy: .public)]")
+            chartLogger.warning(
+                "loadChart unauthorized for \(symbol, privacy: .public) [\(timeframe.rawValue, privacy: .public)]")
             if !silent {
                 chartError = l10n.reconnectNeeded
             }
         } catch {
-            chartLogger.error("loadChart failed for \(symbol, privacy: .public) [\(timeframe.rawValue, privacy: .public)]: \(error.localizedDescription, privacy: .public)")
+            chartLogger.error(
+                "loadChart failed for \(symbol, privacy: .public) [\(timeframe.rawValue, privacy: .public)]: \(error.localizedDescription, privacy: .public)"
+            )
             if !silent {
                 chartError = error.localizedDescription
             }
@@ -631,9 +650,10 @@ final class CashflowStore {
                 }
 
                 if let sym = self.activeDetailSymbol,
-                   self.selectedChartTimeframe == .intraday,
-                   tick > 0,
-                   tick % 5 == 0 {
+                    self.selectedChartTimeframe == .intraday,
+                    tick > 0,
+                    tick % 5 == 0
+                {
                     await self.loadChart(for: sym, timeframe: .intraday, force: true, silent: true)
                 }
 
@@ -677,7 +697,8 @@ final class CashflowStore {
             }
         } catch MCPClientError.unauthorized {
             if let existing = oauthTokenSet,
-               let refreshed = try? await oauthClient.refresh(tokenSet: existing) {
+                let refreshed = try? await oauthClient.refresh(tokenSet: existing)
+            {
                 MCPOAuthTokenStore.save(refreshed)
                 oauthTokenSet = refreshed
             }
@@ -745,7 +766,8 @@ final class CashflowStore {
         sessions = result.sessions
         staticInfoCache.merge(result.staticInfos) { _, new in new }
         if let current = selectedHoldingsCurrency,
-           result.summaries.contains(where: { $0.currency == current }) {
+            result.summaries.contains(where: { $0.currency == current })
+        {
             // keep current selection
         } else {
             selectedHoldingsCurrency = result.summaries.first?.currency
@@ -817,7 +839,8 @@ final class CashflowStore {
     }
 
     private static func customLogoFileURL() -> URL? {
-        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else {
             return nil
         }
         let dir = appSupport.appendingPathComponent("Cashflow", isDirectory: true)
@@ -827,10 +850,11 @@ final class CashflowStore {
 
     private func saveCustomLogo(_ image: NSImage) {
         guard enablePersistenceAndTicker,
-              let fileURL = Self.customLogoFileURL(),
-              let tiff = image.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff),
-              let png = rep.representation(using: .png, properties: [:]) else {
+            let fileURL = Self.customLogoFileURL(),
+            let tiff = image.tiffRepresentation,
+            let rep = NSBitmapImageRep(data: tiff),
+            let png = rep.representation(using: .png, properties: [:])
+        else {
             return
         }
         try? png.write(to: fileURL, options: .atomic)
@@ -838,7 +862,8 @@ final class CashflowStore {
 
     private static func loadCustomLogo() -> NSImage? {
         guard let fileURL = customLogoFileURL(),
-              FileManager.default.fileExists(atPath: fileURL.path) else {
+            FileManager.default.fileExists(atPath: fileURL.path)
+        else {
             return nil
         }
         return NSImage(contentsOf: fileURL)
