@@ -49,6 +49,12 @@ enum CashflowEntry {
 
     @MainActor
     private static func renderPreviews(to outputDir: String) {
+        // ImageRenderer substitutes a yellow placeholder for AppKit-backed
+        // controls such as TextField. Host the same SwiftUI tree in a window
+        // so preview PNGs match the live panel.
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+
         let outURL = URL(fileURLWithPath: outputDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: outURL, withIntermediateDirectories: true)
 
@@ -58,16 +64,13 @@ enum CashflowEntry {
                 .padding(18)
                 .background(Color.clear)
 
-            let renderer = ImageRenderer(content: wrapped)
-            renderer.scale = 2.0
-            if let nsImg = renderer.nsImage,
-                let tiff = nsImg.tiffRepresentation,
-                let rep = NSBitmapImageRep(data: tiff),
-                let png = rep.representation(using: .png, properties: [:])
-            {
-                let target = outURL.appendingPathComponent(name)
-                try? png.write(to: target)
+            guard let png = hostingPreviewPNG(wrapped, scale: 2.0) else { return }
+            let target = outURL.appendingPathComponent(name)
+            try? png.write(to: target)
+            if let rep = NSBitmapImageRep(data: png) {
                 print("Rendered \(target.path) (\(rep.pixelsWide)x\(rep.pixelsHigh))")
+            } else {
+                print("Rendered \(target.path)")
             }
         }
 
@@ -230,5 +233,54 @@ enum CashflowEntry {
         nLogo.settingsTab = .salary
         nLogo.showingLogoSheet = true
         snapshot(PopoverContentView(nav: nLogo).environment(sYear), name: "settings-logo-sheet-zh.png")
+    }
+
+    @MainActor
+    private static func hostingPreviewPNG<V: View>(_ view: V, scale: CGFloat) -> Data? {
+        let hosting = NSHostingView(rootView: view)
+        let fitting = hosting.fittingSize
+        let size = NSSize(width: max(ceil(fitting.width), 1), height: max(ceil(fitting.height), 1))
+        hosting.frame = NSRect(origin: .zero, size: size)
+
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = false
+        window.contentView = hosting
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderFrontRegardless()
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+
+        let pixelsWide = Int(size.width * scale)
+        let pixelsHigh = Int(size.height * scale)
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: pixelsWide,
+                pixelsHigh: pixelsHigh,
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+            )
+        else {
+            window.close()
+            return nil
+        }
+        rep.size = size
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        window.close()
+        return rep.representation(using: .png, properties: [:])
     }
 }
