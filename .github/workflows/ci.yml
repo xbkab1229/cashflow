@@ -15,7 +15,9 @@ permissions:
 jobs:
   verify:
     name: Test, build, and lint
-    runs-on: macos-26
+    # Intel macOS 26: same Xcode 26.6 image as macos-26, and GitHub is
+    # currently failing to assign Apple silicon hosted runners.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - name: Checkout

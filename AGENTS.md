@@ -67,7 +67,7 @@ build/Cashflow.app/Contents/MacOS/Cashflow --render-previews docs/assets
 (pkill -x Cashflow || true) && sleep 0.4 && open build/Cashflow.app
 ```
 
-GitHub Actions runs those lint, test, and build commands on `macos-26` with Xcode 26.6 for every pull request and for pushes to `main`. Do not merge until that workflow is green.
+GitHub Actions runs those lint, test, and build commands on `macos-26-intel` with Xcode 26.6 for every pull request and for pushes to `main`. Do not merge until that workflow is green.
 
 ## Skills
 All skills live in `.agents/skills/` (symlinked into `.gemini/skills`, `.claude/skills`, `.codex/skills`):
