@@ -1,0 +1,196 @@
+<div align="center">
+
+# Cashflow
+
+**克制、纯本地、纯 Swift 打造的 macOS 顶栏 24 小时薪资计算器与只读长桥持仓看板**
+
+<p>
+  <a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a>
+</p>
+
+<p>
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-111111?style=flat-square&logo=apple&logoColor=white" />
+  <img alt="Swift 6.0" src="https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white" />
+  <img alt="Native AppKit + SwiftUI" src="https://img.shields.io/badge/UI-原生%20AppKit%20%2B%20SwiftUI-1A73E8?style=flat-square" />
+  <img alt="Zero Telemetry" src="https://img.shields.io/badge/遥测上报-零上传-137333?style=flat-square" />
+  <img alt="MIT License" src="https://img.shields.io/badge/License-MIT-5F6368?style=flat-square" />
+</p>
+
+<br />
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="./docs/assets/salary-year-zh-light.png" width="210" alt="薪资面板浅色" /><br />
+      <sub><b>薪资 · 浅色</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/assets/salary-en-dark.png" width="210" alt="薪资面板深色英文" /><br />
+      <sub><b>薪资 · 深色英文</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/assets/holdings-zh-light.png" width="210" alt="长桥实时持仓" /><br />
+      <sub><b>实时持仓</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/assets/holding-kline-zh.png" width="210" alt="专业交互K线" /><br />
+      <sub><b>交互 K 线</b></sub>
+    </td>
+  </tr>
+</table>
+
+</div>
+
+---
+
+## 为什么做 Cashflow？
+
+市面上很多顶栏小工具要么是动辄几百 MB 内存的 Electron 套壳，要么界面杂乱、术语堆砌，甚至要求用户交出账号密码或 API Key。**Cashflow** 选择一条更安静、更克制的路线：
+
+| 设计原则 | 具体实现 |
+| :--- | :--- |
+| **纯原生 Swift** | 基于 AppKit `NSStatusItem` + 固定尺寸不透明 `NSPanel`（`372pt`），秒开、零穿透、无晃动。 |
+| **纯本地、零上报** | 无埋点、无崩溃 SDK、无后端服务、无云同步。配置仅在 `UserDefaults`，登录令牌仅存 macOS Keychain。 |
+| **可审计的只读边界** | 请求发出前经过硬编码 7 工具白名单校验，代码层拦截一切下单、资金、转账与自选操作。 |
+| **说人话的双语文案** | 完整 **简体中文 / English** 支持，去掉多余金融与协议黑话，打开就能看懂。 |
+
+---
+
+## 核心功能
+
+### 1. 24 小时实时薪资计算
+- **四维度自由切换** — 一键在 **`今日 / 本月 / 今年 / 总计`** 间切换；「总计」支持叠加已有存款与起始时间，直观看到自己累计有多少。
+- **Google Finance 风格数字排版** — 整数大字 + 轻量小数层级、等宽表格数字防抖动、原生 `.numericText()` 滚动动画、点击金额一键复制。
+- **20 家内置公司图标 + 本地导入** — 输入中英文公司名自动匹配图标（字节、阿里、腾讯、美团、京东、拼多多、华为、小米、百度、网易、B站、小红书、Google、Apple、Microsoft、Meta、Amazon、NVIDIA、OpenAI、Tesla），也支持导入本地图片。**不预置薪资模板**，你填什么算什么。
+- **一键隐藏金额** — 按 `P`（`⌘⇧P`）或点右上角眼睛图标，立即隐藏顶栏与面板内全部金额。
+
+### 2. 长桥实时持仓（可选）
+- **浏览器一键登录** — 纯 Swift 实现 OAuth 2.1 + PKCE S256 + RFC 7591 动态注册与本机 `127.0.0.1` 回环回调，无需手动填 Key 或改 JSON；支持 **国际版（`.com`）** 与 **大陆版（`.cn`）**。
+- **只看你真正买的股票** — 自动按市值降序展示真实持仓与多币种汇总（持仓市值、持仓盈亏、今日盈亏），不再堆砌无意义的关注列表。
+- **按需智能轮询** — 复用 HTTP 长连接会话，每次刷新仅发 1 个轻量 `quote` 请求：
+  - **展开持仓页 + 交易时段**：每 `3s` 自动刷新，价格变动带短暂绿/红微闪烁。
+  - **展开持仓页 + 休市时段**：自动降频到 `20s`。
+  - **收起面板或切回薪资页**：**0 网络请求**。
+
+### 3. 专业级交互看线
+点击任意持仓股票即可在面板内查看详情走势：
+- **5 档周期**：`分时` · `5日` · `日K` · `周K` · `月K`。
+- **真实 OHLC 蜡烛图**：带 `MA5 / MA10` 均线、底部成交量柱以及独立右侧价格轴列，蜡烛与价格标签互不遮挡。
+- **分时 3 级兜底**：常规盘中分时 → 全时段（盘前/盘后/夜盘）→ `5m` K 线实时转折线并计算 **VWAP 均价线**；失败时展示真实原因与 **重试** 按钮，不再误报。
+- **持仓成本线**：成本价处于当前可视区间时，自动标注蓝色虚线与「成本」标签。
+- **鼠标悬停十字准星**：划动即可实时查看对应时间点、开高低收、均价与成交量，顶部高度锁定不跳动。
+
+### 4. 为 macOS 日常体验打磨
+- **10 种常用币种**：`CNY`、`USD`、`HKD`、`EUR`、`JPY`、`GBP`、`SGD`、`TWD`、`AUD`、`CAD`。
+- **紧凑原生顶栏**：点击顶栏任意位置打开/收起面板；在面板或「设置 → 显示」里直接切换 `今日 / 本月 / 今年 / 总计 / 仅图标`。
+- **支持开机自启**（`SMAppService`）。
+
+---
+
+## 安全与隐私说明
+
+Cashflow 在 [`MCPReadOnlyPolicy`](./Sources/CashflowCore/MCPClient.swift) 中于传输层之前执行最小权限校验：
+
+| 状态 | 接口范围 |
+| :--- | :--- |
+| ✅ **仅放行（7 个）** | `stock_positions`、`quote`、`calc_indexes`、`static_info`、`market_status`、`intraday`、`candlesticks` |
+| 🚫 **代码层硬拦截** | `account_balance`、`submit_order`、`cancel_order`、`replace_order`、`watchlist`、`bank_cards`、`deposits`、`withdrawals`、`transfer`、`fund_positions`、`ipo`、`margin`、`dca`、`grid` 及白名单外一切接口 |
+
+| 本地数据 | 存储位置 |
+| :--- | :--- |
+| 应用偏好设置 | `UserDefaults`（`dev.cashflow.app`） |
+| 自定义导入图标 | `~/Library/Application Support/Cashflow/custom-logo.png` |
+| 长桥登录令牌 | macOS Keychain（`dev.cashflow.app.mcp-oauth`） |
+
+---
+
+## 架构与 AI-Friendly 工程组织
+
+```mermaid
+flowchart LR
+  Bar["NSStatusItem"] --> Panel["KeyablePanel (372pt)"]
+  Panel --> Views["SwiftUI 视图 + ProStockChartView"]
+  Views --> Store["CashflowStore (@MainActor)"]
+  Store --> Core["CashflowCore (纯 Swift)"]
+  Core --> Policy["MCPReadOnlyPolicy (7 工具白名单)"]
+  Policy --> LB["长桥 MCP (HTTPS + OAuth 2.1)"]
+```
+
+仓库采用 **AI-Friendly 单一规范架构**：根目录 [`AGENTS.md`](./AGENTS.md) 作为唯一权威指南，[`CLAUDE.md`](./CLAUDE.md) 与 [`GEMINI.md`](./GEMINI.md) 只做轻量指针引导；项目技能统一维护在 `.agents/skills/`，`.gemini/skills`、`.claude/skills`、`.codex/skills` 均以相对软链接指向它。
+
+```text
+Cashflow/
+├── AGENTS.md                        # AI 编程助手统一规范入口
+├── CLAUDE.md / GEMINI.md            # 轻量引导，指向 AGENTS.md 与 skills
+├── .agents/skills/                  # 项目技能单一来源
+├── .gemini/skills -> ../.agents/skills
+├── .claude/skills -> ../.agents/skills
+├── .codex/skills  -> ../.agents/skills
+├── Package.swift                    # Swift 6.0 工程（macOS 14+）
+├── Sources/
+│   ├── CashflowCore/                # 纯 Swift 核心库（完整单测）
+│   │   ├── Models.swift
+│   │   ├── EarningsCalculator.swift
+│   │   ├── CompanyLogoLibrary.swift
+│   │   ├── L10n.swift
+│   │   ├── MCPOAuth.swift           # OAuth 2.1 + PKCE + 回环回调
+│   │   └── MCPClient.swift          # 会话复用 + 白名单 + 解析器
+│   └── Cashflow/                    # macOS 顶栏应用
+│       ├── CashflowApp.swift
+│       ├── StatusBarController.swift
+│       ├── CashflowStore.swift
+│       ├── PopoverContentView.swift
+│       ├── ProStockChartView.swift
+│       ├── CompanyLogoView.swift
+│       ├── GoogleTheme.swift
+│       └── Resources/Logos/         # 20 家公司 128×128 规范化图标
+├── Tests/CashflowCoreTests/         # XCTest 单元测试
+├── scripts/build-app.sh             # 打包与 ad-hoc 签名
+└── docs/assets/                     # 2x Retina 预览截图
+```
+
+---
+
+## 快速开始
+
+**环境要求：** macOS 14.0+ · Xcode / Swift 6.0+
+
+```bash
+git clone https://github.com/xbkab1229/cashflow.git
+cd cashflow
+
+# 1. 运行单元测试
+swift test
+
+# 2. Release 构建并签名 Cashflow.app
+chmod +x scripts/build-app.sh
+./scripts/build-app.sh
+
+# 3. 启动到系统顶栏
+open build/Cashflow.app
+```
+
+> 也可以直接用 Xcode 打开 `Package.swift`，选择 `Cashflow` Scheme 运行调试。
+
+---
+
+## 快捷键
+
+面板展开时可用：
+
+| 快捷键 | 功能 |
+| :--- | :--- |
+| `P` / `⌘⇧P` | 隐藏 / 显示全部金额 |
+| `⌘,` | 打开 / 关闭设置 |
+| `1` / `2` | 切换「薪资 / 持仓」 |
+| `Esc` | 返回上一层或收起面板 |
+| 点击主金额 | 复制当前金额到剪贴板 |
+| 右键顶栏图标 | 快捷菜单（打开面板、隐藏金额、设置、退出） |
+
+---
+
+## 免责声明与协议
+
+内置公司图标仅用于本机顶栏个人视觉识别，相关商标权利归各自公司所有。持仓与行情数据来自用户自行授权的长桥账户，本工具不构成任何投资建议。
+
+基于 [MIT License](./LICENSE) 开源。

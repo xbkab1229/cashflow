@@ -1,0 +1,60 @@
+# AGENTS.md — Cashflow
+
+Canonical engineering & product guide for AI coding agents (Codex, Claude Code, Gemini CLI, Antigravity).
+
+## Product Philosophy
+- **Local-first, zero telemetry**: All preferences stay in `UserDefaults` (`dev.cashflow.app`), custom logos in `~/Library/Application Support/Cashflow/custom-logo.png`, Longbridge OAuth tokens in macOS Keychain (`dev.cashflow.app.mcp-oauth`). Never add analytics, cloud sync, or external relays.
+- **Plain, human-readable bilingual copy**: Keep Chinese (`zh-Hans`) and English (`en`) natural and jargon-free in `Sources/CashflowCore/L10n.swift`. Avoid raw technical terms (`MCP`, `OAuth`, `Allowlist`, `PE (TTM)`, `YTD`) in user-facing labels.
+- **No hardcoded salary presets**: Users enter their own pay, bonus months, and company name. Only 20 normalized company logo PNGs are bundled.
+- **Fixed-geometry macOS menu bar UI**: Keep `PanelMetrics` fixed (`372 × 438pt` main, `372 × 478pt` settings). Left-clicking the native `NSStatusBarButton` always toggles the panel; horizon switching (`Today / Month / Year / Total`) lives inside the panel and Settings → Display.
+
+## Repository Layout
+```text
+Cashflow/
+├── AGENTS.md                        # Single source of truth for AI agents
+├── CLAUDE.md / GEMINI.md            # Thin pointers to AGENTS.md + skills
+├── .agents/skills/                  # Canonical project skills
+├── .gemini/skills -> ../.agents/skills
+├── .claude/skills -> ../.agents/skills
+├── .codex/skills  -> ../.agents/skills
+├── Package.swift                    # Swift 6.0 package (macOS 14+)
+├── Sources/
+│   ├── CashflowCore/                # Pure Swift domain library (unit-tested)
+│   └── Cashflow/                    # AppKit/SwiftUI macOS menu bar app
+├── Tests/CashflowCoreTests/         # XCTest suite for CashflowCore
+├── scripts/build-app.sh             # Builds & ad-hoc signs build/Cashflow.app
+└── docs/assets/                     # Rendered 2x Retina preview PNGs
+```
+
+## Architecture Invariants
+1. **Strict Read-Only Allowlist (`MCPReadOnlyPolicy`)**: In `Sources/CashflowCore/MCPClient.swift`, only 7 Longbridge tools are allowed before transport:
+   `stock_positions`, `quote`, `calc_indexes`, `static_info`, `market_status`, `intraday`, `candlesticks`.
+   All trading, order, cash/balance, bank, deposit, withdrawal, transfer, fund, IPO, margin, and watchlist tools are hard-blocked.
+2. **Adaptive Real-Time Polling**: `MCPClient` reuses a persistent HTTP MCP session (`cachedHTTPSession`). `CashflowStore` polls lightweight `quote` every `3s` during active trading (`20s` when closed, full position sync every ~60s) **only when the Holdings tab is visible** — zero background polling when closed or on Salary tab.
+3. **Swift 6 Strict Concurrency**: Keep domain structs `Sendable` and isolate mutable network/session state inside actors (`MCPClient`) or `@MainActor` (`CashflowStore`, `StatusBarController`).
+4. **Menu Bar & Opaque Panel**: Always use AppKit `NSStatusItem` + opaque `KeyablePanel: NSPanel` (never `MenuBarExtra(.window)` which causes bleed-through).
+5. **Privacy Hygiene**:
+   - **Never** wipe or overwrite the user's live `UserDefaults` (`dev.cashflow.app`) or macOS Keychain tokens.
+   - **Never** hardcode real user holdings, quantities, or balances in tests, previews, or docs. Use synthetic demo data only.
+6. **SwiftUI `ImageRenderer` Gotcha**: `ImageRenderer` blanks out `ScrollView`. Keep preview fixtures at `<= 3` rows when rendering via `--render-previews` while using `ScrollView` for larger live lists.
+
+## Build, Test & Verify Commands
+```bash
+# Run unit tests
+swift test
+
+# Build release bundle & ad-hoc sign
+./scripts/build-app.sh
+
+# Render 2x Retina preview PNGs (generic synthetic data)
+build/Cashflow.app/Contents/MacOS/Cashflow --render-previews docs/assets
+
+# Safe live restart (preserves UserDefaults & Keychain)
+(pkill -x Cashflow || true) && sleep 0.4 && open build/Cashflow.app
+```
+
+## Skills
+Project-specific workflows live in `.agents/skills/` (symlinked into `.gemini/skills`, `.claude/skills`, `.codex/skills`):
+- `cashflow-build-and-verify`: Test, build, render previews, visually check PNGs, safely restart app.
+- `cashflow-add-company-logo`: Normalize and register a new built-in company logo PNG.
+- `cashflow-longbridge-mcp`: Extend or debug Longbridge read-only MCP parsing, polling, or OAuth.
