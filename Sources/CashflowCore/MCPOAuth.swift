@@ -1,6 +1,6 @@
-import Foundation
 import CryptoKit
 import Darwin
+import Foundation
 import Security
 
 public enum MCPBuiltinProvider: String, Sendable, Equatable, CaseIterable {
@@ -174,8 +174,9 @@ public enum MCPOAuthDiscovery {
         guard let header = wwwAuthenticate, !header.isEmpty else { return nil }
         let pattern = #"resource_metadata="([^"]+)""#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
-              let match = regex.firstMatch(in: header, range: NSRange(header.startIndex..., in: header)),
-              let range = Range(match.range(at: 1), in: header) else {
+            let match = regex.firstMatch(in: header, range: NSRange(header.startIndex..., in: header)),
+            let range = Range(match.range(at: 1), in: header)
+        else {
             return nil
         }
         return URL(string: String(header[range]))
@@ -190,9 +191,10 @@ public enum MCPOAuthDiscovery {
         // 1. Try RFC 9728 protected resource metadata directly at <serverURL>/.well-known/oauth-protected-resource
         let directPRM = serverURL.appendingPathComponent(".well-known/oauth-protected-resource")
         if let (data, resp) = try? await session.data(from: directPRM),
-           let http = resp as? HTTPURLResponse,
-           (200...299).contains(http.statusCode),
-           let decoded = try? JSONDecoder().decode(MCPProtectedResourceMetadata.self, from: data) {
+            let http = resp as? HTTPURLResponse,
+            (200...299).contains(http.statusCode),
+            let decoded = try? JSONDecoder().decode(MCPProtectedResourceMetadata.self, from: data)
+        {
             resourceMeta = decoded
         }
 
@@ -201,18 +203,20 @@ public enum MCPOAuthDiscovery {
             var probe = URLRequest(url: serverURL, timeoutInterval: 10)
             probe.httpMethod = "GET"
             if let (_, resp) = try? await session.data(for: probe),
-               let http = resp as? HTTPURLResponse,
-               let prmURL = parseResourceMetadataURL(from: http.value(forHTTPHeaderField: "WWW-Authenticate")),
-               let (prmData, prmResp) = try? await session.data(from: prmURL),
-               let prmHTTP = prmResp as? HTTPURLResponse,
-               (200...299).contains(prmHTTP.statusCode),
-               let decoded = try? JSONDecoder().decode(MCPProtectedResourceMetadata.self, from: prmData) {
+                let http = resp as? HTTPURLResponse,
+                let prmURL = parseResourceMetadataURL(from: http.value(forHTTPHeaderField: "WWW-Authenticate")),
+                let (prmData, prmResp) = try? await session.data(from: prmURL),
+                let prmHTTP = prmResp as? HTTPURLResponse,
+                (200...299).contains(prmHTTP.statusCode),
+                let decoded = try? JSONDecoder().decode(MCPProtectedResourceMetadata.self, from: prmData)
+            {
                 resourceMeta = decoded
             }
         }
 
         // 3. Resolve Authorization Server origin
-        let authBaseString = resourceMeta?.authorizationServers?.first
+        let authBaseString =
+            resourceMeta?.authorizationServers?.first
             ?? originString(of: serverURL)
         guard let authBaseURL = URL(string: authBaseString) else {
             throw MCPOAuthError.discoveryFailed("无效的授权服务器地址：\(authBaseString)")
@@ -278,7 +282,7 @@ public final class LoopbackCallbackServer: @unchecked Sendable {
         var addr = sockaddr_in()
         addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = 0 // ephemeral free port
+        addr.sin_port = 0  // ephemeral free port
         addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
 
         let bindResult = withUnsafePointer(to: &addr) { ptr in
@@ -356,7 +360,8 @@ public final class LoopbackCallbackServer: @unchecked Sendable {
                             if self.isStopped {
                                 continuation.resume(throwing: MCPOAuthError.cancelled)
                             } else {
-                                continuation.resume(throwing: MCPOAuthError.callbackServerFailed("poll() errno=\(errno)"))
+                                continuation.resume(
+                                    throwing: MCPOAuthError.callbackServerFailed("poll() errno=\(errno)"))
                             }
                             return
                         }
@@ -388,27 +393,35 @@ public final class LoopbackCallbackServer: @unchecked Sendable {
                         }
 
                         if let errDesc = parsed.query["error_description"] ?? parsed.query["error"] {
-                            Self.sendHTTP(fd: clientFD, status: "200 OK", html: Self.resultHTML(success: false, lang: lang, detail: errDesc))
+                            Self.sendHTTP(
+                                fd: clientFD, status: "200 OK",
+                                html: Self.resultHTML(success: false, lang: lang, detail: errDesc))
                             self.stop()
                             continuation.resume(throwing: MCPOAuthError.authorizationDenied(errDesc))
                             return
                         }
 
                         guard let state = parsed.query["state"], state == expectedState else {
-                            Self.sendHTTP(fd: clientFD, status: "400 Bad Request", html: Self.resultHTML(success: false, lang: lang, detail: "Invalid state"))
+                            Self.sendHTTP(
+                                fd: clientFD, status: "400 Bad Request",
+                                html: Self.resultHTML(success: false, lang: lang, detail: "Invalid state"))
                             self.stop()
                             continuation.resume(throwing: MCPOAuthError.callbackInvalidState)
                             return
                         }
 
                         guard let code = parsed.query["code"], !code.isEmpty else {
-                            Self.sendHTTP(fd: clientFD, status: "400 Bad Request", html: Self.resultHTML(success: false, lang: lang, detail: "Missing authorization code"))
+                            Self.sendHTTP(
+                                fd: clientFD, status: "400 Bad Request",
+                                html: Self.resultHTML(success: false, lang: lang, detail: "Missing authorization code"))
                             self.stop()
                             continuation.resume(throwing: MCPOAuthError.authorizationDenied("缺少授权码"))
                             return
                         }
 
-                        Self.sendHTTP(fd: clientFD, status: "200 OK", html: Self.resultHTML(success: true, lang: lang, detail: nil))
+                        Self.sendHTTP(
+                            fd: clientFD, status: "200 OK",
+                            html: Self.resultHTML(success: true, lang: lang, detail: nil))
                         self.stop()
                         continuation.resume(returning: code)
                         return
@@ -452,7 +465,8 @@ public final class LoopbackCallbackServer: @unchecked Sendable {
 
     private static func sendHTTP(fd: Int32, status: String, html: String) {
         let body = Data(html.utf8)
-        let header = "HTTP/1.1 \(status)\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+        let header =
+            "HTTP/1.1 \(status)\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         var response = Data(header.utf8)
         response.append(body)
         response.withUnsafeBytes { rawBuf in
@@ -469,12 +483,14 @@ public final class LoopbackCallbackServer: @unchecked Sendable {
 
     private static func resultHTML(success: Bool, lang: AppLanguage, detail: String?) -> String {
         let isZH = lang == .zhHans
-        let title = success
+        let title =
+            success
             ? (isZH ? "Cashflow 授权成功" : "Cashflow Connected")
             : (isZH ? "授权未完成" : "Authorization Incomplete")
         let subtitle: String
         if success {
-            subtitle = isZH
+            subtitle =
+                isZH
                 ? "你可以关闭此浏览器标签页，返回 macOS 顶栏查看实时只读行情。"
                 : "You can close this browser tab and return to Cashflow in your menu bar."
         } else {
@@ -484,18 +500,18 @@ public final class LoopbackCallbackServer: @unchecked Sendable {
         let bg = success ? "#E6F4EA" : "#FCE8E6"
         let icon = success ? "✓" : "!"
         return """
-        <!DOCTYPE html>
-        <html lang="\(isZH ? "zh-CN" : "en")">
-        <head><meta charset="utf-8"><title>\(title)</title></head>
-        <body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#F8F9FA;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;color:#202124;">
-          <div style="background:#FFF;border:1px solid #E0E2E0;border-radius:16px;padding:36px 40px;max-width:380px;text-align:center;box-shadow:0 8px 28px rgba(32,33,36,0.08);">
-            <div style="width:48px;height:48px;border-radius:24px;background:\(bg);color:\(accent);font-size:24px;font-weight:700;line-height:48px;margin:0 auto 16px;">\(icon)</div>
-            <h1 style="font-size:18px;margin:0 0 8px;">\(title)</h1>
-            <p style="font-size:13px;color:#5F6368;line-height:1.5;margin:0;">\(subtitle)</p>
-          </div>
-        </body>
-        </html>
-        """
+            <!DOCTYPE html>
+            <html lang="\(isZH ? "zh-CN" : "en")">
+            <head><meta charset="utf-8"><title>\(title)</title></head>
+            <body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#F8F9FA;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;color:#202124;">
+              <div style="background:#FFF;border:1px solid #E0E2E0;border-radius:16px;padding:36px 40px;max-width:380px;text-align:center;box-shadow:0 8px 28px rgba(32,33,36,0.08);">
+                <div style="width:48px;height:48px;border-radius:24px;background:\(bg);color:\(accent);font-size:24px;font-weight:700;line-height:48px;margin:0 auto 16px;">\(icon)</div>
+                <h1 style="font-size:18px;margin:0 0 8px;">\(title)</h1>
+                <p style="font-size:13px;color:#5F6368;line-height:1.5;margin:0;">\(subtitle)</p>
+              </div>
+            </body>
+            </html>
+            """
     }
 }
 
@@ -524,7 +540,7 @@ public actor MCPOAuthClient {
             "redirect_uris": [redirectURI],
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
-            "token_endpoint_auth_method": "none"
+            "token_endpoint_auth_method": "none",
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
 
@@ -534,7 +550,8 @@ public actor MCPOAuthClient {
             throw MCPOAuthError.clientRegistrationFailed(body.isEmpty ? "HTTP 注册失败" : body)
         }
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let clientId = obj["client_id"] as? String, !clientId.isEmpty else {
+            let clientId = obj["client_id"] as? String, !clientId.isEmpty
+        else {
             throw MCPOAuthError.clientRegistrationFailed("响应中缺少 client_id")
         }
         return clientId
@@ -558,7 +575,7 @@ public actor MCPOAuthClient {
             URLQueryItem(name: "redirect_uri", value: redirectURI),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "code_challenge", value: codeChallenge),
-            URLQueryItem(name: "code_challenge_method", value: "S256")
+            URLQueryItem(name: "code_challenge_method", value: "S256"),
         ]
         if let scope, !scope.isEmpty {
             items.append(URLQueryItem(name: "scope", value: scope))
@@ -589,7 +606,7 @@ public actor MCPOAuthClient {
             ("code", code),
             ("redirect_uri", redirectURI),
             ("client_id", clientId),
-            ("code_verifier", codeVerifier)
+            ("code_verifier", codeVerifier),
         ]
         if !discovery.resourceURL.isEmpty {
             form.append(("resource", discovery.resourceURL))
@@ -616,7 +633,7 @@ public actor MCPOAuthClient {
         var form: [(String, String)] = [
             ("grant_type", "refresh_token"),
             ("refresh_token", refreshToken),
-            ("client_id", tokenSet.clientId)
+            ("client_id", tokenSet.clientId),
         ]
         if !tokenSet.resourceURL.isEmpty {
             form.append(("resource", tokenSet.resourceURL))
@@ -642,7 +659,7 @@ public actor MCPOAuthClient {
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = Self.formEncode([
             ("token", tokenSet.accessToken),
-            ("client_id", tokenSet.clientId)
+            ("client_id", tokenSet.clientId),
         ])
         _ = try? await session.data(for: request)
     }
@@ -669,7 +686,8 @@ public actor MCPOAuthClient {
             throw isRefresh ? MCPOAuthError.tokenRefreshFailed(msg) : MCPOAuthError.tokenExchangeFailed(msg)
         }
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let accessToken = obj["access_token"] as? String, !accessToken.isEmpty else {
+            let accessToken = obj["access_token"] as? String, !accessToken.isEmpty
+        else {
             throw isRefresh
                 ? MCPOAuthError.tokenRefreshFailed("响应缺少 access_token")
                 : MCPOAuthError.tokenExchangeFailed("响应缺少 access_token")
@@ -719,7 +737,7 @@ public enum MCPOAuthTokenStore {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: tokenSet.providerKey
+            kSecAttrAccount as String: tokenSet.providerKey,
         ]
         SecItemDelete(query as CFDictionary)
         var addQuery = query
@@ -737,12 +755,13 @@ public enum MCPOAuthTokenStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: providerKey,
             kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
+            kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecSuccess, let data = result as? Data,
-           let decoded = try? JSONDecoder().decode(MCPOAuthTokenSet.self, from: data) {
+            let decoded = try? JSONDecoder().decode(MCPOAuthTokenSet.self, from: data)
+        {
             return decoded
         }
         return loadFromFallbackFile(providerKey: providerKey)
@@ -752,7 +771,7 @@ public enum MCPOAuthTokenStore {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: providerKey
+            kSecAttrAccount as String: providerKey,
         ]
         SecItemDelete(query as CFDictionary)
         if let url = fallbackURL(providerKey: providerKey) {
@@ -761,7 +780,8 @@ public enum MCPOAuthTokenStore {
     }
 
     private static func fallbackURL(providerKey: String) -> URL? {
-        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else {
             return nil
         }
         let dir = appSupport.appendingPathComponent("Cashflow", isDirectory: true)
@@ -778,7 +798,8 @@ public enum MCPOAuthTokenStore {
 
     private static func loadFromFallbackFile(providerKey: String) -> MCPOAuthTokenSet? {
         guard let url = fallbackURL(providerKey: providerKey),
-              let data = try? Data(contentsOf: url) else {
+            let data = try? Data(contentsOf: url)
+        else {
             return nil
         }
         return try? JSONDecoder().decode(MCPOAuthTokenSet.self, from: data)

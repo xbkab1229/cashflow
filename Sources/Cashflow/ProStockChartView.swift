@@ -1,5 +1,5 @@
-import SwiftUI
 import CashflowCore
+import SwiftUI
 
 struct ProStockChartView: View {
     let holding: HoldingItem
@@ -78,12 +78,15 @@ struct ProStockChartView: View {
                         .frame(height: 112)
                         .overlay(
                             VStack(spacing: 6) {
-                                Text(errorMessage ?? (timeframe == .intraday ? l10n.detailNoIntraday : l10n.detailNoChart))
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(errorMessage != nil ? palette.red : palette.subtle)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(2)
-                                    .padding(.horizontal, 12)
+                                Text(
+                                    errorMessage
+                                        ?? (timeframe == .intraday ? l10n.detailNoIntraday : l10n.detailNoChart)
+                                )
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(errorMessage != nil ? palette.red : palette.subtle)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .padding(.horizontal, 12)
                                 if let onRetry {
                                     Button {
                                         onRetry()
@@ -214,7 +217,8 @@ struct ProStockChartView: View {
                             .font(.system(size: 9.5, weight: .semibold)).foregroundStyle(barColor).monospacedDigit()
                     } else {
                         Text("\(holding.currencyPrefix)\(String(format: "%.2f", bar.close))")
-                            .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(palette.text).monospacedDigit()
+                            .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(palette.text)
+                            .monospacedDigit()
                     }
                 } else {
                     Text("••••").font(.system(size: 10)).foregroundStyle(palette.muted)
@@ -244,11 +248,17 @@ struct ProStockChartView: View {
             let plotH = max(1, priceH - padTop - padBottom)
 
             if timeframe == .intraday {
-                drawIntraday(ctx: &ctx, fullW: sz.width, plotW: plotW, totalH: sz.height, padTop: padTop, plotH: plotH, priceH: priceH, volTop: volTop, volH: volH)
+                drawIntraday(
+                    ctx: &ctx, fullW: sz.width, plotW: plotW, totalH: sz.height, padTop: padTop, plotH: plotH,
+                    priceH: priceH, volTop: volTop, volH: volH)
             } else if timeframe.isCandlestick {
-                drawCandlesticks(ctx: &ctx, fullW: sz.width, plotW: plotW, totalH: sz.height, padTop: padTop, plotH: plotH, priceH: priceH, volTop: volTop, volH: volH)
+                drawCandlesticks(
+                    ctx: &ctx, fullW: sz.width, plotW: plotW, totalH: sz.height, padTop: padTop, plotH: plotH,
+                    priceH: priceH, volTop: volTop, volH: volH)
             } else {
-                drawLineFromBars(ctx: &ctx, fullW: sz.width, plotW: plotW, totalH: sz.height, padTop: padTop, plotH: plotH, priceH: priceH, volTop: volTop, volH: volH)
+                drawLineFromBars(
+                    ctx: &ctx, fullW: sz.width, plotW: plotW, totalH: sz.height, padTop: padTop, plotH: plotH,
+                    priceH: priceH, volTop: volTop, volH: volH)
             }
         }
     }
@@ -355,14 +365,16 @@ struct ProStockChartView: View {
             padTop + (1.0 - CGFloat((price - minP) / span)) * plotH
         }
 
-        drawGridAndAxis(ctx: &ctx, fullW: fullW, plotW: plotW, padTop: padTop, plotH: plotH, priceH: priceH, minP: minP, maxP: maxP)
+        drawGridAndAxis(
+            ctx: &ctx, fullW: fullW, plotW: plotW, padTop: padTop, plotH: plotH, priceH: priceH, minP: minP, maxP: maxP)
 
         // Prev close dashed baseline
         let prevY = yFor(holding.prevClose)
         var refLine = Path()
         refLine.move(to: CGPoint(x: 0, y: prevY))
         refLine.addLine(to: CGPoint(x: plotW, y: prevY))
-        ctx.stroke(refLine, with: .color(palette.subtle.opacity(0.55)), style: StrokeStyle(lineWidth: 0.9, dash: [4, 3]))
+        ctx.stroke(
+            refLine, with: .color(palette.subtle.opacity(0.55)), style: StrokeStyle(lineWidth: 0.9, dash: [4, 3]))
 
         let stepX = plotW / CGFloat(max(1, intradayPoints.count - 1))
 
@@ -384,7 +396,8 @@ struct ProStockChartView: View {
                 endPoint: CGPoint(x: 0, y: priceH)
             )
         )
-        ctx.stroke(line, with: .color(accentColor), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+        ctx.stroke(
+            line, with: .color(accentColor), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
 
         // VWAP avg price curve
         var avgPath = Path()
@@ -400,7 +413,8 @@ struct ProStockChartView: View {
             }
         }
         if startedAvg {
-            ctx.stroke(avgPath, with: .color(vwapColor.opacity(0.85)), style: StrokeStyle(lineWidth: 1.0, dash: [2.5, 2]))
+            ctx.stroke(
+                avgPath, with: .color(vwapColor.opacity(0.85)), style: StrokeStyle(lineWidth: 1.0, dash: [2.5, 2]))
         }
 
         drawCostLine(ctx: &ctx, plotW: plotW, minP: minP, maxP: maxP, yFor: yFor)
@@ -448,7 +462,8 @@ struct ProStockChartView: View {
             padTop + (1.0 - CGFloat((price - minP) / span)) * plotH
         }
 
-        drawGridAndAxis(ctx: &ctx, fullW: fullW, plotW: plotW, padTop: padTop, plotH: plotH, priceH: priceH, minP: minP, maxP: maxP)
+        drawGridAndAxis(
+            ctx: &ctx, fullW: fullW, plotW: plotW, padTop: padTop, plotH: plotH, priceH: priceH, minP: minP, maxP: maxP)
 
         let stepX = plotW / CGFloat(max(1, candleBars.count - 1))
         let isUpRange = (candleBars.last?.close ?? 0) >= (candleBars.first?.open ?? 0)
@@ -506,7 +521,8 @@ struct ProStockChartView: View {
             padTop + (1.0 - CGFloat((price - minP) / span)) * plotH
         }
 
-        drawGridAndAxis(ctx: &ctx, fullW: fullW, plotW: plotW, padTop: padTop, plotH: plotH, priceH: priceH, minP: minP, maxP: maxP)
+        drawGridAndAxis(
+            ctx: &ctx, fullW: fullW, plotW: plotW, padTop: padTop, plotH: plotH, priceH: priceH, minP: minP, maxP: maxP)
 
         let count = candleBars.count
         let slotW = plotW / CGFloat(max(1, count))
@@ -532,15 +548,18 @@ struct ProStockChartView: View {
             ctx.fill(Path(roundedRect: rect, cornerRadius: 0.75), with: .color(color))
         }
 
-        drawMovingAverage(ctx: &ctx, bars: candleBars, period: 5, color: ma5Color, stepX: slotW, xOffset: slotW * 0.5, yFor: yFor)
-        drawMovingAverage(ctx: &ctx, bars: candleBars, period: 10, color: ma10Color, stepX: slotW, xOffset: slotW * 0.5, yFor: yFor)
+        drawMovingAverage(
+            ctx: &ctx, bars: candleBars, period: 5, color: ma5Color, stepX: slotW, xOffset: slotW * 0.5, yFor: yFor)
+        drawMovingAverage(
+            ctx: &ctx, bars: candleBars, period: 10, color: ma10Color, stepX: slotW, xOffset: slotW * 0.5, yFor: yFor)
         drawCostLine(ctx: &ctx, plotW: plotW, minP: minP, maxP: maxP, yFor: yFor)
         drawVolumeBars(ctx: &ctx, totalH: totalH, bars: candleBars, volH: volH, stepX: slotW, xOffset: slotW * 0.5)
 
         if let hi = hoverIndex, hi < candleBars.count {
             let bar = candleBars[hi]
             let cx = slotW * (CGFloat(hi) + 0.5)
-            drawCrosshair(ctx: &ctx, totalH: totalH, x: cx, y: yFor(bar.close), dotColor: bar.isUp ? palette.green : palette.red)
+            drawCrosshair(
+                ctx: &ctx, totalH: totalH, x: cx, y: yFor(bar.close), dotColor: bar.isUp ? palette.green : palette.red)
         }
     }
 
@@ -567,7 +586,9 @@ struct ProStockChartView: View {
                 path.addLine(to: p)
             }
         }
-        ctx.stroke(path, with: .color(color.opacity(0.9)), style: StrokeStyle(lineWidth: 1.15, lineCap: .round, lineJoin: .round))
+        ctx.stroke(
+            path, with: .color(color.opacity(0.9)),
+            style: StrokeStyle(lineWidth: 1.15, lineCap: .round, lineJoin: .round))
     }
 
     private func drawVolumeBars(

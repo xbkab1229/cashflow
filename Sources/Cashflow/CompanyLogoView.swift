@@ -1,6 +1,6 @@
-import SwiftUI
 import AppKit
 import CashflowCore
+import SwiftUI
 
 enum LogoImageLoader {
     @MainActor private static var cache: [String: NSImage] = [:]
@@ -14,7 +14,8 @@ enum LogoImageLoader {
 
         if let mainResources = Bundle.main.resourceURL {
             candidateURLs.append(mainResources.appendingPathComponent("Logos/\(assetName).png"))
-            candidateURLs.append(mainResources.appendingPathComponent("Cashflow_Cashflow.bundle/Logos/\(assetName).png"))
+            candidateURLs.append(
+                mainResources.appendingPathComponent("Cashflow_Cashflow.bundle/Logos/\(assetName).png"))
         }
 
         if let moduleURL = Bundle.module.url(forResource: assetName, withExtension: "png", subdirectory: "Logos") {
@@ -89,18 +90,20 @@ enum MenuBarBadgeRenderer {
     ) -> NSImage {
         let pixelScale: CGFloat = 2
         let pixelSize = Int(size * pixelScale)
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: pixelSize,
-            pixelsHigh: pixelSize,
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        ) else {
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: pixelSize,
+                pixelsHigh: pixelSize,
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+            )
+        else {
             return NSImage(size: NSSize(width: size, height: size))
         }
         rep.size = NSSize(width: size, height: size)

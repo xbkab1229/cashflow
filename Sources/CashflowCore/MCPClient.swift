@@ -10,7 +10,7 @@ public enum MCPReadOnlyPolicy {
         "static_info",
         "market_status",
         "intraday",
-        "candlesticks"
+        "candlesticks",
     ]
 
     /// Defense-in-depth denylist for trading, cash, and sensitive operations.
@@ -19,7 +19,7 @@ public enum MCPReadOnlyPolicy {
         "deposit", "withdraw", "bank", "trade", "transfer",
         "alert", "fund", "ipo", "margin",
         "statement", "coupon", "edda", "cash_flow", "profit",
-        "submit", "cancel", "replace", "short", "dca", "grid"
+        "submit", "cancel", "replace", "short", "dca", "grid",
     ]
 
     public static func isAllowed(toolName: String) -> Bool {
@@ -409,7 +409,8 @@ public struct HoldingItem: Identifiable, Sendable, Equatable {
             return String(Int64(quantity.rounded()))
         }
         let formatted = String(format: "%.*f", maxDecimals, quantity)
-        return formatted
+        return
+            formatted
             .replacingOccurrences(of: #"0+$"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"\.$"#, with: "", options: .regularExpression)
     }
@@ -496,7 +497,8 @@ public struct MarketSessionStatus: Identifiable, Sendable, Equatable {
     }
 
     public var isActiveSession: Bool {
-        tradeStatus == "Trading" || tradeStatus == "Pre-Market" || tradeStatus == "Post-Market" || tradeStatus == "Overnight"
+        tradeStatus == "Trading" || tradeStatus == "Pre-Market" || tradeStatus == "Post-Market"
+            || tradeStatus == "Overnight"
     }
 }
 
@@ -521,12 +523,13 @@ public enum LongbridgeResponseParser {
         let candidates: [(key: String, label: String)] = [
             ("pre_market", "盘前"),
             ("post_market", "盘后"),
-            ("overnight", "夜盘")
+            ("overnight", "夜盘"),
         ]
         var best: (ts: String, label: String, price: Double)?
         for candidate in candidates {
             guard let sub = dict[candidate.key] as? [String: Any],
-                  let price = parseDouble(sub["last_done"]) else {
+                let price = parseDouble(sub["last_done"])
+            else {
                 continue
             }
             let ts = (sub["timestamp"] as? String) ?? ""
@@ -561,7 +564,8 @@ public enum LongbridgeResponseParser {
 
     private static func checkLongbridgeErrorEnvelope(in dict: [String: Any]) throws {
         if dict["error_code"] != nil || dict["error_reason"] != nil {
-            let reason = (dict["error_reason"] as? String)
+            let reason =
+                (dict["error_reason"] as? String)
                 ?? (dict["message"] as? String)
                 ?? "\(dict["error_code"] ?? "unknown")"
             let recoverable = (dict["recoverable"] as? String)?.lowercased() ?? ""
@@ -573,7 +577,9 @@ public enum LongbridgeResponseParser {
         }
     }
 
-    private static func extractRowArray(from json: Data, wrapperKeys: [String], context: String) throws -> [[String: Any]] {
+    private static func extractRowArray(from json: Data, wrapperKeys: [String], context: String) throws -> [[String:
+        Any]]
+    {
         let obj = try JSONSerialization.jsonObject(with: json)
         if let array = obj as? [[String: Any]] {
             return array
@@ -590,7 +596,8 @@ public enum LongbridgeResponseParser {
     }
 
     public static func parseIntraday(json: Data) throws -> [IntradayPoint] {
-        let array = try extractRowArray(from: json, wrapperKeys: ["lines", "intraday", "data", "list"], context: "intraday")
+        let array = try extractRowArray(
+            from: json, wrapperKeys: ["lines", "intraday", "data", "list"], context: "intraday")
         return array.compactMap { row in
             guard let price = parseDouble(row["price"]) else { return nil }
             return IntradayPoint(
@@ -603,12 +610,14 @@ public enum LongbridgeResponseParser {
     }
 
     public static func parseCandlesticks(json: Data) throws -> [CandleBar] {
-        let array = try extractRowArray(from: json, wrapperKeys: ["candlesticks", "bars", "data", "list"], context: "candlesticks")
+        let array = try extractRowArray(
+            from: json, wrapperKeys: ["candlesticks", "bars", "data", "list"], context: "candlesticks")
         return array.compactMap { row in
             guard let open = parseDouble(row["open"]),
-                  let high = parseDouble(row["high"]),
-                  let low = parseDouble(row["low"]),
-                  let close = parseDouble(row["close"]) else {
+                let high = parseDouble(row["high"]),
+                let low = parseDouble(row["low"]),
+                let close = parseDouble(row["close"])
+            else {
                 return nil
             }
             let vol = parseDouble(row["volume"]) ?? 0
@@ -730,7 +739,8 @@ public enum LongbridgeResponseParser {
 
         var indexMap: [String: IndexRow] = [:]
         if let calcIndexesJSON,
-           let calcArray = try? JSONSerialization.jsonObject(with: calcIndexesJSON) as? [[String: Any]] {
+            let calcArray = try? JSONSerialization.jsonObject(with: calcIndexesJSON) as? [[String: Any]]
+        {
             for row in calcArray {
                 guard let sym = row["symbol"] as? String else { continue }
                 indexMap[sym] = IndexRow(
@@ -743,7 +753,8 @@ public enum LongbridgeResponseParser {
 
         return quoteArray.compactMap { row in
             guard let symbol = row["symbol"] as? String,
-                  let lastDone = parseDouble(row["last_done"]) else {
+                let lastDone = parseDouble(row["last_done"])
+            else {
                 return nil
             }
             let prevClose = parseDouble(row["prev_close"]) ?? lastDone
@@ -942,12 +953,14 @@ public enum LongbridgeResponseParser {
 
     public static func parseMarketStatus(json: Data) throws -> [MarketSessionStatus] {
         guard let root = try JSONSerialization.jsonObject(with: json) as? [String: Any],
-              let list = root["market_time"] as? [[String: Any]] else {
+            let list = root["market_time"] as? [[String: Any]]
+        else {
             throw MCPClientError.invalidResponse("market_status 缺少 market_time 数组")
         }
         return list.compactMap { row in
             guard let market = row["market"] as? String,
-                  let status = row["trade_status"] as? String else {
+                let status = row["trade_status"] as? String
+            else {
                 return nil
             }
             return MarketSessionStatus(
@@ -988,7 +1001,8 @@ public actor MCPClient {
         symbols: [String],
         bearerToken: String? = nil
     ) async throws -> [MarketQuote] {
-        let cleaned = symbols
+        let cleaned =
+            symbols
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
             .filter { !$0.isEmpty }
         guard !cleaned.isEmpty else { return [] }
@@ -1015,7 +1029,7 @@ public actor MCPClient {
                 toolName: "intraday",
                 arguments: [
                     "symbol": symbol,
-                    "trade_sessions": "intraday"
+                    "trade_sessions": "intraday",
                 ],
                 bearerToken: bearerToken
             )
@@ -1036,7 +1050,7 @@ public actor MCPClient {
                 toolName: "intraday",
                 arguments: [
                     "symbol": symbol,
-                    "trade_sessions": "all"
+                    "trade_sessions": "all",
                 ],
                 bearerToken: bearerToken
             )
@@ -1060,7 +1074,7 @@ public actor MCPClient {
                     "period": "5m",
                     "count": 78,
                     "forward_adjust": true,
-                    "trade_sessions": "all"
+                    "trade_sessions": "all",
                 ],
                 bearerToken: bearerToken
             )
@@ -1095,7 +1109,7 @@ public actor MCPClient {
                 "period": timeframe.candlePeriod,
                 "count": timeframe.candleCount,
                 "forward_adjust": true,
-                "trade_sessions": "intraday"
+                "trade_sessions": "intraday",
             ],
             bearerToken: bearerToken
         )
@@ -1109,7 +1123,7 @@ public actor MCPClient {
                     "period": timeframe.candlePeriod,
                     "count": timeframe.candleCount,
                     "forward_adjust": true,
-                    "trade_sessions": "all"
+                    "trade_sessions": "all",
                 ],
                 bearerToken: bearerToken
             )
@@ -1154,7 +1168,8 @@ public actor MCPClient {
         let sessions = (try? statusData.map { try LongbridgeResponseParser.parseMarketStatus(json: $0) }) ?? []
 
         guard !positions.isEmpty else {
-            return HoldingsSnapshot(holdings: [], summaries: [], sessions: sessions, staticInfos: cachedStaticInfos, fetchedAt: Date())
+            return HoldingsSnapshot(
+                holdings: [], summaries: [], sessions: sessions, staticInfos: cachedStaticInfos, fetchedAt: Date())
         }
 
         let symbols = positions.map(\.symbol)
@@ -1174,14 +1189,20 @@ public actor MCPClient {
         var mergedStatic = cachedStaticInfos
         let missingStatic = symbols.filter { mergedStatic[$0] == nil }
         if !missingStatic.isEmpty,
-           let staticData = try? await callTool(config: config, toolName: "static_info", arguments: ["symbols": missingStatic], bearerToken: bearerToken),
-           let parsedStatic = try? LongbridgeResponseParser.parseStaticInfo(json: staticData) {
+            let staticData = try? await callTool(
+                config: config, toolName: "static_info", arguments: ["symbols": missingStatic], bearerToken: bearerToken
+            ),
+            let parsedStatic = try? LongbridgeResponseParser.parseStaticInfo(json: staticData)
+        {
             mergedStatic.merge(parsedStatic) { _, new in new }
         }
 
-        let quotes = try LongbridgeResponseParser.parseQuotes(quoteJSON: quoteData, calcIndexesJSON: calcData, staticInfos: mergedStatic)
-        let (holdings, summaries) = LongbridgeResponseParser.buildHoldings(positions: positions, quotes: quotes, staticInfos: mergedStatic)
-        return HoldingsSnapshot(holdings: holdings, summaries: summaries, sessions: sessions, staticInfos: mergedStatic, fetchedAt: Date())
+        let quotes = try LongbridgeResponseParser.parseQuotes(
+            quoteJSON: quoteData, calcIndexesJSON: calcData, staticInfos: mergedStatic)
+        let (holdings, summaries) = LongbridgeResponseParser.buildHoldings(
+            positions: positions, quotes: quotes, staticInfos: mergedStatic)
+        return HoldingsSnapshot(
+            holdings: holdings, summaries: summaries, sessions: sessions, staticInfos: mergedStatic, fetchedAt: Date())
     }
 
     private func fetchHoldingsSnapshotHTTP(
@@ -1211,37 +1232,49 @@ public actor MCPClient {
             return try unwrapToolResult(from: resp)
         }
 
-        let posId = nextId; nextId += 1
+        let posId = nextId
+        nextId += 1
         let posData = try await invokeReadOnly(id: posId, tool: "stock_positions", args: [:])
         let positions = try LongbridgeResponseParser.parseStockPositions(json: posData)
 
-        let statusId = nextId; nextId += 1
+        let statusId = nextId
+        nextId += 1
         let statusData = try? await invokeReadOnly(id: statusId, tool: "market_status", args: [:])
         let sessions = (try? statusData.map { try LongbridgeResponseParser.parseMarketStatus(json: $0) }) ?? []
 
         guard !positions.isEmpty else {
-            return HoldingsSnapshot(holdings: [], summaries: [], sessions: sessions, staticInfos: cachedStaticInfos, fetchedAt: Date())
+            return HoldingsSnapshot(
+                holdings: [], summaries: [], sessions: sessions, staticInfos: cachedStaticInfos, fetchedAt: Date())
         }
 
         let symbols = positions.map(\.symbol)
-        let quoteId = nextId; nextId += 1
+        let quoteId = nextId
+        nextId += 1
         let quoteData = try await invokeReadOnly(id: quoteId, tool: "quote", args: ["symbols": symbols])
-        let calcId = nextId; nextId += 1
-        let calcData = try? await invokeReadOnly(id: calcId, tool: "calc_indexes", args: ["symbols": symbols, "indexes": indexFields])
+        let calcId = nextId
+        nextId += 1
+        let calcData = try? await invokeReadOnly(
+            id: calcId, tool: "calc_indexes", args: ["symbols": symbols, "indexes": indexFields])
 
         var mergedStatic = cachedStaticInfos
         let missingStatic = symbols.filter { mergedStatic[$0] == nil }
         if !missingStatic.isEmpty {
-            let staticId = nextId; nextId += 1
-            if let staticData = try? await invokeReadOnly(id: staticId, tool: "static_info", args: ["symbols": missingStatic]),
-               let parsedStatic = try? LongbridgeResponseParser.parseStaticInfo(json: staticData) {
+            let staticId = nextId
+            nextId += 1
+            if let staticData = try? await invokeReadOnly(
+                id: staticId, tool: "static_info", args: ["symbols": missingStatic]),
+                let parsedStatic = try? LongbridgeResponseParser.parseStaticInfo(json: staticData)
+            {
                 mergedStatic.merge(parsedStatic) { _, new in new }
             }
         }
 
-        let quotes = try LongbridgeResponseParser.parseQuotes(quoteJSON: quoteData, calcIndexesJSON: calcData, staticInfos: mergedStatic)
-        let (holdings, summaries) = LongbridgeResponseParser.buildHoldings(positions: positions, quotes: quotes, staticInfos: mergedStatic)
-        return HoldingsSnapshot(holdings: holdings, summaries: summaries, sessions: sessions, staticInfos: mergedStatic, fetchedAt: Date())
+        let quotes = try LongbridgeResponseParser.parseQuotes(
+            quoteJSON: quoteData, calcIndexesJSON: calcData, staticInfos: mergedStatic)
+        let (holdings, summaries) = LongbridgeResponseParser.buildHoldings(
+            positions: positions, quotes: quotes, staticInfos: mergedStatic)
+        return HoldingsSnapshot(
+            holdings: holdings, summaries: summaries, sessions: sessions, staticInfos: mergedStatic, fetchedAt: Date())
     }
 
     public func callTool(
@@ -1258,7 +1291,8 @@ public actor MCPClient {
         case .stdio:
             return try await callViaStdio(config: config, toolName: toolName, arguments: arguments)
         case .http:
-            return try await callViaHTTP(config: config, toolName: toolName, arguments: arguments, bearerToken: bearerToken)
+            return try await callViaHTTP(
+                config: config, toolName: toolName, arguments: arguments, bearerToken: bearerToken)
         }
     }
 
@@ -1272,9 +1306,9 @@ public actor MCPClient {
                 "capabilities": [:],
                 "clientInfo": [
                     "name": "Cashflow",
-                    "version": "1.0.0"
-                ]
-            ]
+                    "version": "1.0.0",
+                ],
+            ],
         ]
         return try JSONSerialization.data(withJSONObject: payload)
     }
@@ -1282,7 +1316,7 @@ public actor MCPClient {
     private func makeInitializedNotification() throws -> Data {
         let payload: [String: Any] = [
             "jsonrpc": "2.0",
-            "method": "notifications/initialized"
+            "method": "notifications/initialized",
         ]
         return try JSONSerialization.data(withJSONObject: payload)
     }
@@ -1294,8 +1328,8 @@ public actor MCPClient {
             "method": "tools/call",
             "params": [
                 "name": toolName,
-                "arguments": arguments
-            ]
+                "arguments": arguments,
+            ],
         ]
         return try JSONSerialization.data(withJSONObject: payload)
     }
@@ -1329,8 +1363,9 @@ public actor MCPClient {
         let texts = contents.compactMap { $0["text"] as? String }
         guard let first = texts.first else { return nil }
         if texts.count > 1,
-           let firstData = first.data(using: .utf8),
-           (try? JSONSerialization.jsonObject(with: firstData)) == nil {
+            let firstData = first.data(using: .utf8),
+            (try? JSONSerialization.jsonObject(with: firstData)) == nil
+        {
             return texts.joined()
         }
         return first
@@ -1391,8 +1426,9 @@ public actor MCPClient {
         let endpoint = url.absoluteString
         let tokenHash = bearerToken?.hashValue ?? 0
         if let cached = cachedHTTPSession,
-           cached.endpoint == endpoint,
-           cached.tokenHash == tokenHash {
+            cached.endpoint == endpoint,
+            cached.tokenHash == tokenHash
+        {
             return cached.sessionId
         }
         let initReq = try makeInitializeRequest(id: nextRPCId())
@@ -1421,7 +1457,8 @@ public actor MCPClient {
 
         do {
             let callReq = try makeToolCallRequest(id: nextRPCId(), toolName: toolName, arguments: arguments)
-            let (callResp, _) = try await postHTTP(url: url, body: callReq, sessionId: activeSession, bearerToken: bearerToken)
+            let (callResp, _) = try await postHTTP(
+                url: url, body: callReq, sessionId: activeSession, bearerToken: bearerToken)
             return try unwrapToolResult(from: callResp)
         } catch MCPClientError.unauthorized {
             cachedHTTPSession = nil
@@ -1433,7 +1470,8 @@ public actor MCPClient {
                 let freshId = try await ensureHTTPSession(url: url, bearerToken: bearerToken)
                 let freshSession: String? = freshId.isEmpty ? nil : freshId
                 let callReq = try makeToolCallRequest(id: nextRPCId(), toolName: toolName, arguments: arguments)
-                let (callResp, _) = try await postHTTP(url: url, body: callReq, sessionId: freshSession, bearerToken: bearerToken)
+                let (callResp, _) = try await postHTTP(
+                    url: url, body: callReq, sessionId: freshSession, bearerToken: bearerToken)
                 return try unwrapToolResult(from: callResp)
             }
             throw error
@@ -1517,9 +1555,10 @@ public actor MCPClient {
                 for line in lines {
                     let trimmed = line.trimmingCharacters(in: .whitespaces)
                     guard trimmed.hasPrefix("{"),
-                          let lineData = trimmed.data(using: .utf8),
-                          let obj = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                          let id = obj["id"] as? Int, id == 2 else {
+                        let lineData = trimmed.data(using: .utf8),
+                        let obj = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                        let id = obj["id"] as? Int, id == 2
+                    else {
                         continue
                     }
                     do {
@@ -1531,7 +1570,8 @@ public actor MCPClient {
                     return
                 }
 
-                let stderrText = String(data: errorData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let stderrText =
+                    String(data: errorData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 let msg = stderrText.isEmpty ? "未收到 id=2 的 JSON-RPC 响应" : stderrText
                 continuation.resume(throwing: MCPClientError.transportError(msg))
             }
@@ -1551,14 +1591,16 @@ public actor MCPClient {
         }
         if let isError = result["isError"] as? Bool, isError {
             if let contents = result["content"] as? [[String: Any]],
-               let text = contents.first?["text"] as? String {
+                let text = contents.first?["text"] as? String
+            {
                 throw MCPClientError.protocolError(text)
             }
             throw MCPClientError.protocolError("工具返回错误")
         }
         if let contents = result["content"] as? [[String: Any]],
-           let text = contents.first?["text"] as? String,
-           let data = text.data(using: .utf8) {
+            let text = contents.first?["text"] as? String,
+            let data = text.data(using: .utf8)
+        {
             return data
         }
         return try JSONSerialization.data(withJSONObject: result)

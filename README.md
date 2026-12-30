@@ -14,6 +14,7 @@
   <img alt="Native AppKit + SwiftUI" src="https://img.shields.io/badge/UI-Native%20AppKit%20%2B%20SwiftUI-1A73E8?style=flat-square" />
   <img alt="Zero Telemetry" src="https://img.shields.io/badge/Telemetry-None-137333?style=flat-square" />
   <img alt="MIT License" src="https://img.shields.io/badge/License-MIT-5F6368?style=flat-square" />
+  <a href="https://github.com/xbkab1229/cashflow/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/xbkab1229/cashflow/actions/workflows/ci.yml/badge.svg" /></a>
 </p>
 
 <br />

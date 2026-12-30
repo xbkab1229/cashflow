@@ -8,7 +8,7 @@ let package = Package(
     ],
     products: [
         .library(name: "CashflowCore", targets: ["CashflowCore"]),
-        .executable(name: "Cashflow", targets: ["Cashflow"])
+        .executable(name: "Cashflow", targets: ["Cashflow"]),
     ],
     targets: [
         .target(
@@ -27,6 +27,6 @@ let package = Package(
             name: "CashflowCoreTests",
             dependencies: ["CashflowCore"],
             path: "Tests/CashflowCoreTests"
-        )
+        ),
     ]
 )

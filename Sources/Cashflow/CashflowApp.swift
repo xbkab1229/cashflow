@@ -1,6 +1,6 @@
-import SwiftUI
 import AppKit
 import CashflowCore
+import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -49,23 +49,28 @@ enum CashflowEntry {
 
     @MainActor
     private static func renderPreviews(to outputDir: String) {
+        // ImageRenderer substitutes a yellow placeholder for AppKit-backed
+        // controls such as TextField. Host the same SwiftUI tree in a window
+        // so preview PNGs match the live panel.
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+
         let outURL = URL(fileURLWithPath: outputDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: outURL, withIntermediateDirectories: true)
 
         func snapshot<V: View>(_ view: V, name: String) {
-            let wrapped = view
+            let wrapped =
+                view
                 .padding(18)
                 .background(Color.clear)
 
-            let renderer = ImageRenderer(content: wrapped)
-            renderer.scale = 2.0
-            if let nsImg = renderer.nsImage,
-               let tiff = nsImg.tiffRepresentation,
-               let rep = NSBitmapImageRep(data: tiff),
-               let png = rep.representation(using: .png, properties: [:]) {
-                let target = outURL.appendingPathComponent(name)
-                try? png.write(to: target)
+            guard let png = hostingPreviewPNG(wrapped, scale: 2.0) else { return }
+            let target = outURL.appendingPathComponent(name)
+            try? png.write(to: target)
+            if let rep = NSBitmapImageRep(data: png) {
                 print("Rendered \(target.path) (\(rep.pixelsWide)x\(rep.pixelsHigh))")
+            } else {
+                print("Rendered \(target.path)")
             }
         }
 
@@ -99,7 +104,8 @@ enum CashflowEntry {
             language: .zhHans
         )
         sTotal.syncInputTextsFromConfig()
-        snapshot(PopoverContentView(nav: PopoverNavigationState()).environment(sTotal), name: "salary-total-zh-light.png")
+        snapshot(
+            PopoverContentView(nav: PopoverNavigationState()).environment(sTotal), name: "salary-total-zh-light.png")
 
         // 3. Salary EN Dark (Google 12mo USD, YTD)
         let sEN = CashflowStore(enablePersistenceAndTicker: false)
@@ -125,27 +131,42 @@ enum CashflowEntry {
         // 5. Holdings Tab Real-Schema Synthetic Demo Data ZH Light
         let sHoldings = CashflowStore(enablePersistenceAndTicker: false)
         sHoldings.salaryConfig = sYear.salaryConfig
-        sHoldings.marketConfig = MarketConfig(enabled: true, connectionMode: .custom, transport: .stdio, command: "mock")
+        sHoldings.marketConfig = MarketConfig(
+            enabled: true, connectionMode: .custom, transport: .stdio, command: "mock")
         sHoldings.sessions = [
             MarketSessionStatus(market: "US", tradeStatus: "Pre-Market"),
-            MarketSessionStatus(market: "HK", tradeStatus: "Closed")
+            MarketSessionStatus(market: "HK", tradeStatus: "Closed"),
         ]
         let demoPositions = [
-            StockPosition(symbol: "AAPL.US", symbolName: "Apple", quantity: 10, costPrice: 195.0, currency: "USD", market: "US"),
-            StockPosition(symbol: "MSFT.US", symbolName: "Microsoft", quantity: 5, costPrice: 380.0, currency: "USD", market: "US"),
-            StockPosition(symbol: "NVDA.US", symbolName: "NVIDIA", quantity: 12, costPrice: 118.5, currency: "USD", market: "US")
+            StockPosition(
+                symbol: "AAPL.US", symbolName: "Apple", quantity: 10, costPrice: 195.0, currency: "USD", market: "US"),
+            StockPosition(
+                symbol: "MSFT.US", symbolName: "Microsoft", quantity: 5, costPrice: 380.0, currency: "USD", market: "US"
+            ),
+            StockPosition(
+                symbol: "NVDA.US", symbolName: "NVIDIA", quantity: 12, costPrice: 118.5, currency: "USD", market: "US"),
         ]
         let demoQuotes = [
-            MarketQuote(symbol: "AAPL.US", lastDone: 228.40, prevClose: 225.10, changeValue: 3.30, changeRate: 1.47, ytdChangeRate: 18.5, extendedSessionLabel: "盘前", extendedPrice: 229.10),
-            MarketQuote(symbol: "MSFT.US", lastDone: 422.80, prevClose: 425.60, changeValue: -2.80, changeRate: -0.66, ytdChangeRate: 12.2),
-            MarketQuote(symbol: "NVDA.US", lastDone: 141.25, prevClose: 137.90, changeValue: 3.35, changeRate: 2.43, ytdChangeRate: 36.4, extendedSessionLabel: "盘前", extendedPrice: 142.00)
+            MarketQuote(
+                symbol: "AAPL.US", lastDone: 228.40, prevClose: 225.10, changeValue: 3.30, changeRate: 1.47,
+                ytdChangeRate: 18.5, extendedSessionLabel: "盘前", extendedPrice: 229.10),
+            MarketQuote(
+                symbol: "MSFT.US", lastDone: 422.80, prevClose: 425.60, changeValue: -2.80, changeRate: -0.66,
+                ytdChangeRate: 12.2),
+            MarketQuote(
+                symbol: "NVDA.US", lastDone: 141.25, prevClose: 137.90, changeValue: 3.35, changeRate: 2.43,
+                ytdChangeRate: 36.4, extendedSessionLabel: "盘前", extendedPrice: 142.00),
         ]
         let demoStatic: [String: StockStaticInfo] = [
-            "AAPL.US": StockStaticInfo(symbol: "AAPL.US", nameCN: "苹果", nameEN: "Apple", exchange: "NASD", currency: "USD"),
-            "MSFT.US": StockStaticInfo(symbol: "MSFT.US", nameCN: "微软", nameEN: "Microsoft", exchange: "NASD", currency: "USD"),
-            "NVDA.US": StockStaticInfo(symbol: "NVDA.US", nameCN: "英伟达", nameEN: "NVIDIA", exchange: "NASD", currency: "USD")
+            "AAPL.US": StockStaticInfo(
+                symbol: "AAPL.US", nameCN: "苹果", nameEN: "Apple", exchange: "NASD", currency: "USD"),
+            "MSFT.US": StockStaticInfo(
+                symbol: "MSFT.US", nameCN: "微软", nameEN: "Microsoft", exchange: "NASD", currency: "USD"),
+            "NVDA.US": StockStaticInfo(
+                symbol: "NVDA.US", nameCN: "英伟达", nameEN: "NVIDIA", exchange: "NASD", currency: "USD"),
         ]
-        let built = LongbridgeResponseParser.buildHoldings(positions: demoPositions, quotes: demoQuotes, staticInfos: demoStatic)
+        let built = LongbridgeResponseParser.buildHoldings(
+            positions: demoPositions, quotes: demoQuotes, staticInfos: demoStatic)
         sHoldings.holdings = built.holdings
         sHoldings.holdingsSummaries = built.summaries
         sHoldings.selectedHoldingsCurrency = "USD"
@@ -162,7 +183,7 @@ enum CashflowEntry {
             (227.95, 226.96, 26000.0, "2026-12-30T10:10:00-05:00"),
             (228.15, 227.15, 22000.0, "2026-12-30T10:15:00-05:00"),
             (227.80, 227.24, 14500.0, "2026-12-30T10:20:00-05:00"),
-            (228.40, 227.42, 33000.0, "2026-12-30T10:25:00-05:00")
+            (228.40, 227.42, 33000.0, "2026-12-30T10:25:00-05:00"),
         ].map { IntradayPoint(price: $0.0, timestamp: $0.3, avgPrice: $0.1, volume: $0.2) }
         sHoldings.candleBars[sHoldings.chartCacheKey(symbol: "AAPL.US", timeframe: .day)] = [
             (204.2, 206.5, 202.8, 205.6, 18.2e6, "2026-11-25"),
@@ -188,7 +209,7 @@ enum CashflowEntry {
             (224.0, 226.1, 223.2, 225.4, 19.3e6, "2026-12-23"),
             (225.2, 226.8, 223.9, 224.6, 17.5e6, "2026-12-24"),
             (224.8, 226.9, 224.1, 225.1, 21.7e6, "2026-12-29"),
-            (225.4, 229.1, 225.0, 228.4, 28.5e6, "2026-12-30")
+            (225.4, 229.1, 225.0, 228.4, 28.5e6, "2026-12-30"),
         ].map { CandleBar(timestamp: $0.5, open: $0.0, high: $0.1, low: $0.2, close: $0.3, volume: $0.4) }
         sHoldings.marketUpdatedAt = Date()
         let nHoldings = PopoverNavigationState()
@@ -212,5 +233,54 @@ enum CashflowEntry {
         nLogo.settingsTab = .salary
         nLogo.showingLogoSheet = true
         snapshot(PopoverContentView(nav: nLogo).environment(sYear), name: "settings-logo-sheet-zh.png")
+    }
+
+    @MainActor
+    private static func hostingPreviewPNG<V: View>(_ view: V, scale: CGFloat) -> Data? {
+        let hosting = NSHostingView(rootView: view)
+        let fitting = hosting.fittingSize
+        let size = NSSize(width: max(ceil(fitting.width), 1), height: max(ceil(fitting.height), 1))
+        hosting.frame = NSRect(origin: .zero, size: size)
+
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = false
+        window.contentView = hosting
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderFrontRegardless()
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+
+        let pixelsWide = Int(size.width * scale)
+        let pixelsHigh = Int(size.height * scale)
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: pixelsWide,
+                pixelsHigh: pixelsHigh,
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+            )
+        else {
+            window.close()
+            return nil
+        }
+        rep.size = size
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        window.close()
+        return rep.representation(using: .png, properties: [:])
     }
 }

@@ -129,7 +129,8 @@ public enum EarningsCalculator {
 
         let yearComps = calendar.dateComponents([.year], from: now)
         let yearStart = calendar.date(from: yearComps) ?? monthStart
-        let nextYearStart = calendar.date(byAdding: .year, value: 1, to: yearStart) ?? yearStart.addingTimeInterval(secondsPerYear)
+        let nextYearStart =
+            calendar.date(byAdding: .year, value: 1, to: yearStart) ?? yearStart.addingTimeInterval(secondsPerYear)
         let totalYearSeconds = max(secondsPerDay, nextYearStart.timeIntervalSince(yearStart))
         let yearElapsed = max(0, now.timeIntervalSince(yearStart))
         let yearEarned = yearElapsed * perSecond

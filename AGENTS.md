@@ -2,6 +2,14 @@
 
 Canonical engineering & product guide for AI coding agents (Codex, Claude Code, Gemini CLI, Antigravity).
 
+## Safety rules
+Every agent must follow these rules, including bundled autonomous skills such as `poteto-mode` in `.agents/skills`:
+- Never merge a PR unless CI is green.
+- Never force-push to `main`, and never delete branches, tags, releases, or files of user data.
+- Never change repo visibility or settings.
+- Never commit secrets or tokens.
+- Never add Apple signing or notarization credentials. Ad-hoc signing (`codesign --sign -`) is the only allowed signing path.
+
 ## Product Philosophy
 - **Local-first, zero telemetry**: All preferences stay in `UserDefaults` (`dev.cashflow.app`), custom logos in `~/Library/Application Support/Cashflow/custom-logo.png`, Longbridge OAuth tokens in macOS Keychain (`dev.cashflow.app.mcp-oauth`). Never add analytics, cloud sync, or external relays.
 - **Plain, human-readable bilingual copy**: Keep Chinese (`zh-Hans`) and English (`en`) natural and jargon-free in `Sources/CashflowCore/L10n.swift`. Avoid raw technical terms (`MCP`, `OAuth`, `Allowlist`, `PE (TTM)`, `YTD`) in user-facing labels.
@@ -36,10 +44,16 @@ Cashflow/
 5. **Privacy Hygiene**:
    - **Never** wipe or overwrite the user's live `UserDefaults` (`dev.cashflow.app`) or macOS Keychain tokens.
    - **Never** hardcode real user holdings, quantities, or balances in tests, previews, or docs. Use synthetic demo data only.
-6. **SwiftUI `ImageRenderer` Gotcha**: `ImageRenderer` blanks out `ScrollView`. Keep preview fixtures at `<= 3` rows when rendering via `--render-previews` while using `ScrollView` for larger live lists.
+6. **Preview rendering**: `--render-previews` snapshots through an offscreen `NSHostingView` so AppKit-backed controls such as `TextField` appear. `ImageRenderer` still blanks `ScrollView` and draws a yellow placeholder for those controls. Keep preview fixtures at `<= 3` rows while using `ScrollView` for larger live lists.
 
 ## Build, Test & Verify Commands
+Run the same checks CI runs, locally, before pushing:
 ```bash
+# Format / lint (swift-format from the Xcode toolchain)
+xcrun swift-format lint --strict --configuration .swift-format --recursive Sources Tests Package.swift
+# Apply formatting when the lint check fails
+xcrun swift-format format --in-place --configuration .swift-format --recursive Sources Tests Package.swift
+
 # Run unit tests
 swift test
 
@@ -52,6 +66,8 @@ build/Cashflow.app/Contents/MacOS/Cashflow --render-previews docs/assets
 # Safe live restart (preserves UserDefaults & Keychain)
 (pkill -x Cashflow || true) && sleep 0.4 && open build/Cashflow.app
 ```
+
+GitHub Actions runs those lint, test, and build commands on `macos-26-intel` with Xcode 26.6 for every pull request and for pushes to `main`. Do not merge until that workflow is green.
 
 ## Skills
 All skills live in `.agents/skills/` (symlinked into `.gemini/skills`, `.claude/skills`, `.codex/skills`):
