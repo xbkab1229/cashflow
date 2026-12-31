@@ -162,6 +162,20 @@ Cashflow/
 
 ---
 
+## 下载安装
+
+可以直接从 [GitHub Releases](https://github.com/xbkab1229/cashflow/releases) 下载做好的应用，不必自己编译，也不需要安装 Xcode。
+
+1. 下载 `Cashflow-<version>-macos.zip`。需要核对文件时，一并下载同名的 `.sha256` 校验文件。
+2. 解压后把 `Cashflow.app` 拖到「应用程序」。
+3. 第一次打开会被 macOS 拦住。这个应用没有经过 Apple 公证，因为项目没有购买 Apple 开发者账号。请右键点击 `Cashflow.app`，选择「打开」，再确认一次。如果仍然打不开，到「系统设置 → 隐私与安全性」里允许 Cashflow。
+
+发布包是通用应用，Apple 芯片和 Intel Mac 都能用，系统需要 macOS 14 或更新版本。
+
+也可以按下面的步骤从源码构建。
+
+---
+
 ## 快速开始
 
 **环境要求：** macOS 14.0+ · Xcode / Swift 6.0+

@@ -1,0 +1,138 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to package, with or without a leading v (for example 1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and zip Cashflow.app
+    # Same Intel macOS 26 image as CI. GitHub was failing to assign Apple silicon runners.
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      zip: ${{ steps.package.outputs.zip }}
+      sha: ${{ steps.package.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+          swift --version
+
+      - name: Resolve version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RAW="$INPUT_VERSION"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            RAW="1.0.0"
+          else
+            RAW="$REF_NAME"
+          fi
+          VERSION="${RAW#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid version: $RAW" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Packaging Cashflow $VERSION"
+
+      - name: Test
+        run: swift test
+
+      - name: Build universal app bundle
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          UNIVERSAL: "1"
+        run: ./scripts/build-app.sh
+
+      - name: Verify universal binary and ad-hoc signature
+        run: |
+          BIN="build/Cashflow.app/Contents/MacOS/Cashflow"
+          lipo -info "$BIN"
+          lipo -info "$BIN" | grep -q arm64
+          lipo -info "$BIN" | grep -q x86_64
+          codesign -dv --verbose=2 build/Cashflow.app
+          codesign --verify --deep --strict build/Cashflow.app
+
+      - name: Zip app and write checksum
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ZIP="Cashflow-${VERSION}-macos.zip"
+          SHA="${ZIP}.sha256"
+          ditto -c -k --keepParent build/Cashflow.app "$ZIP"
+          shasum -a 256 "$ZIP" | tee "$SHA"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          unzip -l "$ZIP"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cashflow-${{ steps.version.outputs.version }}-macos
+          path: |
+            ${{ steps.package.outputs.zip }}
+            ${{ steps.package.outputs.sha }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download packaged app
+        uses: actions/download-artifact@v4
+        with:
+          name: Cashflow-${{ needs.package.outputs.version }}-macos
+
+      - name: Publish GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.package.outputs.tag }}
+          VERSION: ${{ needs.package.outputs.version }}
+          ZIP: ${{ needs.package.outputs.zip }}
+          SHA: ${{ needs.package.outputs.sha }}
+        run: |
+          NOTES="$(cat <<EOF
+          Ad-hoc signed macOS app for macOS 14 or later. This build is not notarized.
+
+          Download ${ZIP}, unzip it, and move Cashflow.app to Applications. The first launch is blocked because the app is not notarized. Right-click Cashflow.app, choose Open, then confirm. You can also allow it in System Settings > Privacy & Security.
+
+          Universal binary: Apple silicon (arm64) and Intel (x86_64).
+          Check the download with ${SHA}.
+          EOF
+          )"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" "$SHA" --clobber
+          else
+            gh release create "$TAG" "$ZIP" "$SHA" --title "Cashflow ${VERSION}" --notes "$NOTES"
+          fi
