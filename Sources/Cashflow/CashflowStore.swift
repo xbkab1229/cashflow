@@ -13,6 +13,7 @@ final class CashflowStore {
     private let defaults: UserDefaults
     private let salaryConfigKey = "dev.cashflow.salaryConfig.v1"
     private let marketConfigKey = "dev.cashflow.marketConfig.v1"
+    private let celebratedGoalKeysKey = "dev.cashflow.celebratedGoalKeys.v1"
     private let mcpClient = MCPClient()
     private let oauthClient = MCPOAuthClient()
 
@@ -35,6 +36,8 @@ final class CashflowStore {
     var menuBarPrefix: String = ""
     var menuBarText: String = "¥0.00"
     var menuBarBadge: NSImage
+    var menuBarHint: String?
+    var newlyReachedGoalIDs: Set<UUID> = []
 
     // Live string-backed input fields for instant updates while typing
     var monthlySalaryText: String = "0"
@@ -84,6 +87,8 @@ final class CashflowStore {
     var launchAtLogin: Bool = false
 
     private var tickerTask: Task<Void, Never>?
+    private var hintTask: Task<Void, Never>?
+    private var celebratedGoalKeys: Set<String> = []
     private let enablePersistence: Bool
     private let enableTicker: Bool
     private let accessesSystemServices: Bool
@@ -129,6 +134,9 @@ final class CashflowStore {
             loadedMarket = MarketConfig()
         }
         self.marketConfig = loadedMarket
+        if enablePersistence, let stored = defaults.stringArray(forKey: celebratedGoalKeysKey) {
+            self.celebratedGoalKeys = Set(stored)
+        }
 
         self.customLogoImage = accessesSystemServices ? Self.loadCustomLogo() : nil
         self.launchAtLogin = accessesSystemServices ? (SMAppService.mainApp.status == .enabled) : false
@@ -187,6 +195,79 @@ final class CashflowStore {
 
     func snapshot(at date: Date = Date()) -> EarningsSnapshot {
         EarningsCalculator.calculate(config: salaryConfig, at: date)
+    }
+
+    func paydayCountdownDays(at date: Date = Date(), calendar: Calendar = .current) -> Int? {
+        guard let day = PaydayCalculator.normalizedDay(salaryConfig.paydayDay) else { return nil }
+        return PaydayCalculator.daysUntilPayday(day: day, now: date, calendar: calendar)
+    }
+
+    func combinedDayChange(at date: Date = Date()) -> CombinedDayChange? {
+        let snap = snapshot(at: date)
+        let loaded = marketUpdatedAt != nil && !holdingsSummaries.isEmpty
+        return CombinedDayChangeCalculator.make(
+            salaryToday: snap.todayEarned,
+            salaryPerDay: snap.perDay,
+            salaryCurrency: salaryConfig.currency,
+            summaries: holdingsSummaries,
+            holdingsLoaded: loaded
+        )
+    }
+
+    func setPaydayDay(_ day: Int?) {
+        salaryConfig.paydayDay = PaydayCalculator.normalizedDay(day)
+    }
+
+    func addGoal(name: String, amount: Double, horizon: GoalHorizon) {
+        let goal = EarningsGoal(name: name, amount: amount, horizon: horizon)
+        guard goal.isValid else { return }
+        var goals = salaryConfig.goals
+        guard goals.count < 3 else { return }
+        goals.append(goal)
+        salaryConfig.goals = goals
+    }
+
+    func removeGoal(_ id: UUID) {
+        salaryConfig.goals.removeAll { $0.id == id }
+        newlyReachedGoalIDs.remove(id)
+    }
+
+    func evaluateGoalMilestones(at now: Date = Date(), calendar: Calendar = .current) {
+        let snap = snapshot(at: now)
+        var reachedNow: Set<UUID> = []
+        var freshHint: String?
+
+        for goal in salaryConfig.goals where GoalProgress.isReached(goal, snapshot: snap) {
+            reachedNow.insert(goal.id)
+            let key = GoalProgress.celebrationKey(for: goal, now: now, calendar: calendar)
+            if !celebratedGoalKeys.contains(key) {
+                celebratedGoalKeys.insert(key)
+                freshHint = l10n.goalReachedHint(goal.trimmedName)
+            }
+        }
+
+        newlyReachedGoalIDs = reachedNow
+        if enablePersistence {
+            defaults.set(Array(celebratedGoalKeys).sorted(), forKey: celebratedGoalKeysKey)
+        }
+
+        if let freshHint {
+            showMenuBarHint(freshHint)
+        }
+    }
+
+    private func showMenuBarHint(_ text: String) {
+        hintTask?.cancel()
+        menuBarHint = text
+        refreshMenuBarDisplay()
+        hintTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(2500))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                self?.menuBarHint = nil
+                self?.refreshMenuBarDisplay()
+            }
+        }
     }
 
     func togglePrivacy() {
@@ -815,6 +896,19 @@ final class CashflowStore {
 
         menuBarPrefix = l10n.menuBarPrefix(for: salaryConfig.menuBarMode) ?? ""
 
+        if let hint = menuBarHint, !hint.isEmpty {
+            menuBarPrefix = ""
+            menuBarText = hint
+            menuBarBadge = MenuBarBadgeRenderer.renderImage(
+                customImage: customLogoImage,
+                logoAssetName: resolvedLogo?.assetName,
+                accentHex: activeAccentHex,
+                size: 15
+            )
+            onStatusBarUpdate?()
+            return
+        }
+
         switch salaryConfig.menuBarMode {
         case .iconOnly:
             menuBarText = salaryConfig.privacyMasked ? "••••" : ""
@@ -843,6 +937,7 @@ final class CashflowStore {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 await MainActor.run {
+                    self?.evaluateGoalMilestones()
                     self?.refreshMenuBarDisplay()
                 }
             }

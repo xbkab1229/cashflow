@@ -59,8 +59,10 @@ extension PopoverContentView {
         ZStack(alignment: .top) {
             switch nav.settingsTab {
             case .salary:
-                settingsSalaryTab
-                    .transition(.opacity)
+                ScrollView(.vertical, showsIndicators: false) {
+                    settingsSalaryTab
+                }
+                .transition(.opacity)
             case .display:
                 settingsDisplayTab
                     .transition(.opacity)
@@ -195,6 +197,9 @@ extension PopoverContentView {
                 }
             }
 
+            paydaySettingsRow
+            goalsSettingsSection
+
             VStack(alignment: .leading, spacing: 4) {
                 Text(l10n.labelInitialAmount)
                     .font(.system(size: 11))
@@ -260,6 +265,120 @@ extension PopoverContentView {
             }
 
             Spacer(minLength: 0)
+        }
+    }
+
+    var paydaySettingsRow: some View {
+        HStack {
+            Text(l10n.labelPayday)
+                .font(.system(size: 12))
+                .foregroundStyle(palette.text)
+            Spacer()
+            Picker(
+                "",
+                selection: Binding(
+                    get: { store.salaryConfig.paydayDay ?? 0 },
+                    set: { store.setPaydayDay($0 == 0 ? nil : $0) }
+                )
+            ) {
+                Text(l10n.paydayOff).tag(0)
+                ForEach(1...31, id: \.self) { day in
+                    Text(l10n.paydayDayOption(day)).tag(day)
+                }
+            }
+            .labelsHidden()
+            .frame(width: 150)
+        }
+    }
+
+    var goalsSettingsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(l10n.labelGoals)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(palette.muted)
+
+            ForEach(store.salaryConfig.goals) { goal in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(goal.trimmedName)
+                            .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
+                        Text(
+                            store.salaryConfig.privacyMasked
+                                ? "\(l10n.goalHorizonName(goal.horizon)) · \(store.salaryConfig.currency.masked(dots: "••"))"
+                                : "\(l10n.goalHorizonName(goal.horizon)) · \(store.salaryConfig.currency.format(goal.amount))"
+                        )
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(palette.muted)
+                        .monospacedDigit()
+                    }
+                    Spacer()
+                    Button {
+                        store.removeGoal(goal.id)
+                    } label: {
+                        Text(l10n.removeGoal)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(palette.muted)
+                    }
+                    .buttonStyle(SolidPressButtonStyle())
+                }
+            }
+
+            if store.salaryConfig.goals.count < 3 {
+                HStack(spacing: 6) {
+                    TextField(l10n.goalNamePlaceholder, text: $goalNameDraft)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(palette.inputBg, in: RoundedRectangle(cornerRadius: 7))
+                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(palette.border, lineWidth: 1))
+
+                    TextField(l10n.goalAmountPlaceholder, text: $goalAmountDraft)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .frame(width: 64)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(palette.inputBg, in: RoundedRectangle(cornerRadius: 7))
+                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(palette.border, lineWidth: 1))
+                }
+
+                HStack(spacing: 8) {
+                    Picker("", selection: $goalHorizonDraft) {
+                        ForEach(GoalHorizon.allCases) { horizon in
+                            Text(l10n.goalHorizonName(horizon)).tag(horizon)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 96)
+
+                    Spacer()
+
+                    Button {
+                        let amount =
+                            Double(
+                                goalAmountDraft.replacingOccurrences(of: ",", with: "")
+                                    .trimmingCharacters(in: .whitespaces)) ?? 0
+                        store.addGoal(name: goalNameDraft, amount: amount, horizon: goalHorizonDraft)
+                        if store.salaryConfig.goals.contains(where: {
+                            $0.trimmedName == goalNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }) {
+                            goalNameDraft = ""
+                            goalAmountDraft = ""
+                        }
+                    } label: {
+                        Text(l10n.addGoal)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(palette.accentText)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
+                            .background(palette.accentBg, in: Capsule())
+                    }
+                    .buttonStyle(SolidPressButtonStyle())
+                }
+            }
         }
     }
 

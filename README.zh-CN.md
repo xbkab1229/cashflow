@@ -21,8 +21,8 @@
 <table>
   <tr>
     <td align="center" width="25%">
-      <img src="./docs/assets/salary-year-zh-light.png" width="210" alt="薪资面板浅色" /><br />
-      <sub><b>薪资 · 浅色</b></sub>
+      <img src="./docs/assets/salary-extras-zh-light.png" width="210" alt="带发薪日、小目标和今日合计的薪资面板" /><br />
+      <sub><b>薪资 · 发薪日与小目标</b></sub>
     </td>
     <td align="center" width="25%">
       <img src="./docs/assets/salary-en-dark.png" width="210" alt="薪资面板深色英文" /><br />
@@ -63,10 +63,13 @@
 - **Google Finance 风格数字排版** — 整数大字 + 轻量小数层级、等宽表格数字防抖动、原生 `.numericText()` 滚动动画、点击金额一键复制。
 - **20 家内置公司图标 + 本地导入** — 输入中英文公司名自动匹配图标（字节、阿里、腾讯、美团、京东、拼多多、华为、小米、百度、网易、B站、小红书、Google、Apple、Microsoft、Meta、Amazon、NVIDIA、OpenAI、Tesla），也支持导入本地图片。**不预置薪资模板**，你填什么算什么。
 - **一键隐藏金额** — 按 `P`（`⌘⇧P`）或点右上角眼睛图标，立即隐藏顶栏与面板内全部金额。
+- **可选发薪日倒计时** — 在设置里选每月几号发工资。薪资页会安静地显示「离发工资还有 N 天」或「今天发工资」。工资仍按 24 小时累计，睡觉也在涨。
+- **小目标** — 最多三个带名字的金额，对应今日或本月收入。进度留在薪资页。达成时顶栏文字会短暂变一下，不申请通知权限，也不播放声音。
 
 ### 2. 长桥实时持仓（可选）
 - **浏览器一键登录** — 纯 Swift 实现 OAuth 2.1 + PKCE S256 + RFC 7591 动态注册与本机 `127.0.0.1` 回环回调，无需手动填 Key 或改 JSON；支持 **国际版（`.com`）** 与 **大陆版（`.cn`）**。
 - **只看你真正买的股票** — 自动按市值降序展示真实持仓与多币种汇总（持仓市值、持仓盈亏、今日盈亏），不再堆砌无意义的关注列表。
+- **今日工资 + 今日盈亏** — 持仓加载完成后，若工资和持仓是同一种货币，薪资页会给出今日合计，并把今日盈亏写成大约几天的工资。币种不同就分开写，不编造汇率。
 - **按需智能轮询** — 复用 HTTP 长连接会话，每次刷新仅发 1 个轻量 `quote` 请求：
   - **展开持仓页 + 交易时段**：每 `3s` 自动刷新，价格变动带短暂绿/红微闪烁。
   - **展开持仓页 + 休市时段**：自动降频到 `20s`。
@@ -166,9 +169,18 @@ Cashflow/
 
 可以直接从 [GitHub Releases](https://github.com/xbkab1229/cashflow/releases) 下载做好的应用，不必自己编译，也不需要安装 Xcode。
 
-1. 下载 `Cashflow-<version>-macos.zip`。需要核对文件时，一并下载同名的 `.sha256` 校验文件。
-2. 解压后把 `Cashflow.app` 拖到「应用程序」。
-3. 第一次打开会被 macOS 拦住。这个应用没有经过 Apple 公证，因为项目没有购买 Apple 开发者账号。请右键点击 `Cashflow.app`，选择「打开」，再确认一次。如果仍然打不开，到「系统设置 → 隐私与安全性」里允许 Cashflow。
+<p>
+  <img src="./docs/assets/download-first-open.png" width="520" alt="未公证安装包的第一次打开步骤" />
+</p>
+
+1. 打开最新的 Release 页面，下载 `Cashflow-<version>-macos.zip`。
+2. 若要核对文件，再下载同名的 `Cashflow-<version>-macos.zip.sha256`，用 `shasum -a 256 Cashflow-<version>-macos.zip` 对比。
+3. 双击 zip 解压，应看到 `Cashflow.app`。
+4. 把 `Cashflow.app` 拖到「应用程序」。
+5. 先不要直接双击打开。这个安装包是临时签名、没有经过 Apple 公证，因为项目没有购买 Apple 开发者账号。macOS 会拦住第一次普通打开。
+6. 右键点击 `Cashflow.app`（或按住 Control 再点），选择「打开」，在弹出的对话框里再点一次「打开」。
+7. 如果仍然打不开，到「系统设置 → 隐私与安全性」，找到 Cashflow 的提示，选择「仍要打开」，再确认一次。
+8. 第一次允许之后，Cashflow 会留在顶栏。以后就可以正常点击打开。
 
 发布包是通用应用，Apple 芯片和 Intel Mac 都能用，系统需要 macOS 14 或更新版本。
 

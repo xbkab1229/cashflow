@@ -170,6 +170,9 @@ public struct SalaryConfig: Codable, Sendable, Equatable {
     public var appearance: AppearancePreference
     public var language: LanguagePreference
     public var privacyMasked: Bool
+    /// Day of month for payday. `nil` means the countdown is off.
+    public var paydayDay: Int?
+    public var goals: [EarningsGoal]
 
     public init(
         companyName: String = "",
@@ -186,7 +189,9 @@ public struct SalaryConfig: Codable, Sendable, Equatable {
         menuBarMode: MenuBarDisplayMode = .total,
         appearance: AppearancePreference = .system,
         language: LanguagePreference = .system,
-        privacyMasked: Bool = false
+        privacyMasked: Bool = false,
+        paydayDay: Int? = nil,
+        goals: [EarningsGoal] = []
     ) {
         self.companyName = companyName
         self.selectedLogoID = selectedLogoID
@@ -202,12 +207,15 @@ public struct SalaryConfig: Codable, Sendable, Equatable {
         self.appearance = appearance
         self.language = language
         self.privacyMasked = privacyMasked
+        self.paydayDay = PaydayCalculator.normalizedDay(paydayDay)
+        self.goals = goals
     }
 
     private enum CodingKeys: String, CodingKey {
         case companyName, selectedLogoID, monogramColorHex, monthlySalary
         case salaryMonths, initialAmount, currency, startMode
         case customStartDate, selectedHeroPeriod, menuBarMode, appearance, language, privacyMasked
+        case paydayDay, goals
     }
 
     public init(from decoder: Decoder) throws {
@@ -228,6 +236,8 @@ public struct SalaryConfig: Codable, Sendable, Equatable {
         self.appearance = try c.decodeIfPresent(AppearancePreference.self, forKey: .appearance) ?? .system
         self.language = try c.decodeIfPresent(LanguagePreference.self, forKey: .language) ?? .system
         self.privacyMasked = try c.decodeIfPresent(Bool.self, forKey: .privacyMasked) ?? false
+        self.paydayDay = PaydayCalculator.normalizedDay(try c.decodeIfPresent(Int.self, forKey: .paydayDay))
+        self.goals = try c.decodeIfPresent([EarningsGoal].self, forKey: .goals) ?? []
     }
 
     public var formattedMonths: String {

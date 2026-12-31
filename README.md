@@ -22,8 +22,8 @@
 <table>
   <tr>
     <td align="center" width="25%">
-      <img src="./docs/assets/salary-year-zh-light.png" width="210" alt="Earnings Light Mode" /><br />
-      <sub><b>Salary · Light</b></sub>
+      <img src="./docs/assets/salary-extras-zh-light.png" width="210" alt="Salary panel with payday, goals, and today total" /><br />
+      <sub><b>Salary · Payday & Goals</b></sub>
     </td>
     <td align="center" width="25%">
       <img src="./docs/assets/salary-en-dark.png" width="210" alt="Earnings Dark Mode" /><br />
@@ -64,10 +64,13 @@ Most menu bar finance widgets are either Electron apps eating hundreds of megaby
 - **Google Finance–Inspired Typography** — Oversized integer + muted decimal hierarchy, tabular monospaced digits, native `.numericText()` rolling animation, and click-to-copy feedback.
 - **20 Built-In Company Logos + Local Import** — Auto-matches Chinese & English names (`ByteDance`, `Alibaba`, `Tencent`, `Google`, `Apple`, `Microsoft`, `NVIDIA`, `OpenAI`, `Tesla`, `Bilibili`, `Xiaohongshu`, and more) or import any local image. **Zero hardcoded salary presets**—you type what you earn.
 - **One-Click Privacy Mask** — Press `P` (`⌘⇧P`) or click the eye icon to mask every figure across the menu bar and panel.
+- **Optional Payday Countdown** — Set a day of month in Settings. The salary panel then shows a quiet line such as `5 days until payday`, or `Payday today`. Pay still accrues 24 hours a day.
+- **Small Goals** — Add up to three named amounts for today or this month. Progress stays on the salary panel. When a goal is reached, the menu bar text changes briefly. No notification permission and no sound.
 
 ### 2. Real-Time Longbridge Holdings (Optional)
 - **Zero-Config Browser Sign-In** — Pure-Swift OAuth 2.1 + PKCE S256 + RFC 7591 Dynamic Client Registration using an ephemeral `127.0.0.1` loopback callback. Supports both **Global (`.com`)** and **China (`.cn`)**.
 - **Shows Only What You Own** — Displays your actual held stocks sorted by market value with multi-currency summaries (`Total Value`, `Total P&L`, `Today P&L`). No manual watchlist clutter.
+- **Today Pay + Today P&L** — After holdings have loaded, the salary panel can add today's pay and today's P&L when both use the same currency, and express that P&L as days of pay. Mixed currencies stay on separate lines. No invented exchange rates.
 - **Smart Adaptive Polling** — Reuses a persistent HTTP session so each tick is a single lightweight `quote` POST:
   - **Holdings tab visible & market open**: refreshes every `3s` with subtle tick color flashes.
   - **Holdings tab visible & market closed**: slows down to every `20s`.
@@ -167,9 +170,18 @@ Cashflow/
 
 Ready-made builds are on the [GitHub Releases](https://github.com/xbkab1229/cashflow/releases) page. You do not need Xcode for this path.
 
-1. Download `Cashflow-<version>-macos.zip`. Grab the matching `.sha256` file too if you want to check the download.
-2. Unzip it and move `Cashflow.app` to Applications.
-3. The first launch will be blocked. This app is ad-hoc signed and not notarized, because the project does not use a paid Apple Developer account. Right-click `Cashflow.app`, choose **Open**, then confirm. If macOS still blocks it, open **System Settings → Privacy & Security** and allow Cashflow.
+<p>
+  <img src="./docs/assets/download-first-open.png" width="520" alt="First-open steps for the unsigned Cashflow download" />
+</p>
+
+1. Open the latest release and download `Cashflow-<version>-macos.zip`.
+2. If you want to check the file, download `Cashflow-<version>-macos.zip.sha256` as well and compare it with `shasum -a 256 Cashflow-<version>-macos.zip`.
+3. Double-click the zip to unzip it. You should see `Cashflow.app`.
+4. Drag `Cashflow.app` into the Applications folder.
+5. Do not double-click the app yet. This build is ad-hoc signed and not notarized, because the project does not use a paid Apple Developer account. macOS will block a normal first launch.
+6. Right-click `Cashflow.app` (or Control-click), choose **Open**, then click **Open** again in the dialog.
+7. If macOS still blocks it, open **System Settings → Privacy & Security**, scroll to the Cashflow message, and choose **Open Anyway**. Confirm once more.
+8. After that first allow, Cashflow stays in the menu bar. Later launches can use a normal click.
 
 The release zip is a universal app for Apple silicon and Intel Macs running macOS 14 or later.
 
