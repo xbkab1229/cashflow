@@ -90,6 +90,8 @@ final class CashflowCoreTests: XCTestCase {
         XCTAssertEqual(decoded.companyName, "字节跳动")
         XCTAssertEqual(decoded.monthlySalary, 30000)
         XCTAssertEqual(decoded.language, .system)
+        XCTAssertNil(decoded.paydayDay)
+        XCTAssertTrue(decoded.goals.isEmpty)
     }
 
     func testLocalizationZHAndEN() {

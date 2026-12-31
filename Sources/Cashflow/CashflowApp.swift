@@ -123,6 +123,48 @@ enum CashflowEntry {
         sEN.syncInputTextsFromConfig()
         snapshot(PopoverContentView(nav: PopoverNavigationState()).environment(sEN), name: "salary-en-dark.png")
 
+        // 3b. Salary extras: payday, goals, combined day change. Demo data only.
+        let sExtras = CashflowStore(enablePersistenceAndTicker: false)
+        sExtras.salaryConfig = SalaryConfig(
+            companyName: "字节跳动",
+            monthlySalary: 32000,
+            salaryMonths: 15,
+            initialAmount: 0,
+            currency: .usd,
+            startMode: .year,
+            selectedHeroPeriod: .today,
+            appearance: .light,
+            language: .zhHans,
+            paydayDay: 5,
+            goals: [
+                EarningsGoal(name: "一杯咖啡", amount: 1200, horizon: .today),
+                EarningsGoal(name: "房租", amount: 50_000, horizon: .month),
+            ]
+        )
+        sExtras.syncInputTextsFromConfig()
+        let extrasSnap = sExtras.snapshot()
+        sExtras.holdingsSummaries = [
+            CurrencyHoldingsSummary(
+                currency: "USD",
+                currencyPrefix: "$",
+                totalMarketValue: 12_400,
+                totalCostBasis: 11_200,
+                totalUnrealizedPnL: 1_200,
+                totalUnrealizedPnLRate: 10.7,
+                totalTodayPnL: extrasSnap.perDay * 2.3,
+                count: 3
+            )
+        ]
+        sExtras.marketUpdatedAt = Date()
+        snapshot(
+            PopoverContentView(nav: PopoverNavigationState()).environment(sExtras), name: "salary-extras-zh-light.png")
+
+        let nSalarySettings = PopoverNavigationState()
+        nSalarySettings.showingSettings = true
+        nSalarySettings.settingsTab = .salary
+        snapshot(
+            PopoverContentView(nav: nSalarySettings).environment(sExtras), name: "settings-salary-zh.png")
+
         // 4. Holdings Tab Connect ZH Light
         let nConnect = PopoverNavigationState()
         nConnect.activeTab = .market

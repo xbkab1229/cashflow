@@ -40,6 +40,9 @@ struct PopoverContentView: View {
     @State var onboardingSalary: String = ""
     @State var onboardingMonths: String = "12"
     @State var heroHovering: Bool = false
+    @State var goalNameDraft: String = ""
+    @State var goalAmountDraft: String = ""
+    @State var goalHorizonDraft: GoalHorizon = .today
 
     init(nav: PopoverNavigationState) {
         self.nav = nav

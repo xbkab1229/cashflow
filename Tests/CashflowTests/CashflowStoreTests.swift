@@ -202,4 +202,69 @@ final class CashflowStoreTests: XCTestCase {
         XCTAssertEqual(store.resolvedLogo?.id, "apple")
         XCTAssertNil(store.customLogoImage)
     }
+
+    @MainActor
+    func testPaydayAndGoalsPersistToInjectedSuite() {
+        let store = makeStore()
+        store.setPaydayDay(31)
+        store.addGoal(name: "一杯咖啡", amount: 30, horizon: .today)
+        store.addGoal(name: "房租", amount: 3_000, horizon: .month)
+
+        let reloaded = makeStore()
+        XCTAssertEqual(reloaded.salaryConfig.paydayDay, 31)
+        XCTAssertEqual(reloaded.salaryConfig.goals.count, 2)
+        XCTAssertEqual(reloaded.salaryConfig.goals.first?.name, "一杯咖啡")
+        XCTAssertEqual(reloaded.salaryConfig.goals.last?.horizon, .month)
+
+        reloaded.setPaydayDay(nil)
+        XCTAssertNil(makeStore().salaryConfig.paydayDay)
+    }
+
+    @MainActor
+    func testGoalMilestoneHintIsOneTimeAndHonorsPrivacyOnMenuBarAmounts() {
+        let store = makeStore()
+        store.salaryConfig.monthlySalary = 36_500
+        store.salaryConfig.salaryMonths = 12
+        store.salaryConfig.language = .zhHans
+        store.addGoal(name: "咖啡", amount: 0.01, horizon: .today)
+
+        store.evaluateGoalMilestones()
+        XCTAssertEqual(store.menuBarHint, "✓ 咖啡")
+        XCTAssertTrue(store.newlyReachedGoalIDs.contains(store.salaryConfig.goals[0].id))
+
+        store.menuBarHint = nil
+        store.evaluateGoalMilestones()
+        XCTAssertNil(store.menuBarHint)
+
+        store.togglePrivacy()
+        store.refreshMenuBarDisplay()
+        XCTAssertTrue(store.menuBarText.contains("•"))
+    }
+
+    @MainActor
+    func testCombinedDayChangeUsesLoadedHoldingsOnly() {
+        let store = makeStore()
+        store.salaryConfig.monthlySalary = 30_000
+        store.salaryConfig.currency = .cny
+        XCTAssertNil(store.combinedDayChange())
+
+        store.holdingsSummaries = [
+            CurrencyHoldingsSummary(
+                currency: "USD",
+                currencyPrefix: "$",
+                totalMarketValue: 100,
+                totalCostBasis: 90,
+                totalUnrealizedPnL: 10,
+                totalUnrealizedPnLRate: 11,
+                totalTodayPnL: 4,
+                count: 1
+            )
+        ]
+        XCTAssertNil(store.combinedDayChange())
+
+        store.marketUpdatedAt = Date()
+        let separate = store.combinedDayChange()
+        XCTAssertEqual(separate?.mode, .separate)
+        XCTAssertEqual(separate?.unmatchedHoldings.first?.currency, "USD")
+    }
 }

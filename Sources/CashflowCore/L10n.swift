@@ -119,6 +119,44 @@ public struct L10n: Sendable {
     public var metricMonthAvg: String { t("月均", "Monthly") }
     public func metricAnnual(_ months: String) -> String { t("年薪(\(months)薪)", "Yearly(\(months)m)") }
 
+    public func paydayCountdown(days: Int) -> String {
+        if days <= 0 { return t("今天发工资", "Payday today") }
+        if days == 1 { return t("离发工资还有 1 天", "1 day until payday") }
+        return t("离发工资还有 \(days) 天", "\(days) days until payday")
+    }
+
+    public var labelPayday: String { t("发薪日", "Payday") }
+    public var paydayOff: String { t("不显示", "Off") }
+    public func paydayDayOption(_ day: Int) -> String { t("每月 \(day) 日", "Day \(day)") }
+
+    public var labelGoals: String { t("小目标", "Small goals") }
+    public var goalNamePlaceholder: String { t("例如 一杯咖啡", "e.g. A coffee") }
+    public var goalAmountPlaceholder: String { t("金额", "Amount") }
+    public var addGoal: String { t("添加", "Add") }
+    public var removeGoal: String { t("删除", "Remove") }
+    public func goalHorizonName(_ horizon: GoalHorizon) -> String {
+        switch horizon {
+        case .today: return t("今日", "Today")
+        case .month: return t("本月", "Month")
+        }
+    }
+    public func goalReachedHint(_ name: String) -> String { t("✓ \(name)", "✓ \(name)") }
+    public var goalReachedMark: String { t("已达成", "Reached") }
+
+    public var combinedTodayTotal: String { t("今日合计", "Today total") }
+    public var combinedTodaySalary: String { t("今日工资", "Today pay") }
+    public var combinedTodayPnL: String { t("今日盈亏", "Today P&L") }
+    public func todayPnLDaysOfPay(_ days: String, loss: Bool) -> String {
+        if loss {
+            return t("今日亏损 ≈ 你 \(days) 天的工资", "Today's loss ≈ \(days) days of pay")
+        }
+        return t("今日盈亏 ≈ 你 \(days) 天的工资", "Today's P&L ≈ \(days) days of pay")
+    }
+    public var todayPnLDaysUnderTenth: String { t("不到 0.1", "under 0.1") }
+    public var todayPnLDaysUnavailable: String {
+        t("工资为 0，没法按天数换算盈亏", "Pay is 0, so P&L cannot be shown in days")
+    }
+
     // Anchor Modes
     public func anchorName(_ mode: StartAnchorMode) -> String {
         switch mode {
