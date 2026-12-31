@@ -163,6 +163,20 @@ Cashflow/
 
 ---
 
+## Download
+
+Ready-made builds are on the [GitHub Releases](https://github.com/xbkab1229/cashflow/releases) page. You do not need Xcode for this path.
+
+1. Download `Cashflow-<version>-macos.zip`. Grab the matching `.sha256` file too if you want to check the download.
+2. Unzip it and move `Cashflow.app` to Applications.
+3. The first launch will be blocked. This app is ad-hoc signed and not notarized, because the project does not use a paid Apple Developer account. Right-click `Cashflow.app`, choose **Open**, then confirm. If macOS still blocks it, open **System Settings → Privacy & Security** and allow Cashflow.
+
+The release zip is a universal app for Apple silicon and Intel Macs running macOS 14 or later.
+
+You can also build from source, as below.
+
+---
+
 ## Quick Start
 
 **Requirements:** macOS 14.0+ · Xcode / Swift 6.0+
