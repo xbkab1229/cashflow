@@ -301,6 +301,14 @@ public struct HoldingItem: Identifiable, Sendable, Equatable {
     public var isPositionUp: Bool { unrealizedPnL >= 0 }
     public var isTodayUp: Bool { changeRate >= 0 }
 
+    public static func formatCostDeltaPercent(price: Double, costPrice: Double) -> String? {
+        guard price.isFinite, costPrice.isFinite, costPrice > 0 else { return nil }
+        let pct = ((price - costPrice) / costPrice) * 100.0
+        guard pct.isFinite else { return nil }
+        let sign = pct >= 0 ? "+" : ""
+        return String(format: "%@%.1f%%", sign, pct)
+    }
+
     public var currencyPrefix: String {
         Self.prefix(forCurrency: currency, symbol: symbol)
     }
