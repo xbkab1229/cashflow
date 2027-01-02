@@ -48,18 +48,30 @@ public actor MCPClient {
         symbol: String,
         bearerToken: String? = nil
     ) async throws -> [IntradayPoint] {
+        try await resolveIntradayWithFallback(symbol: symbol) { toolName, arguments in
+            try await callTool(
+                config: config,
+                toolName: toolName,
+                arguments: arguments,
+                bearerToken: bearerToken
+            )
+        }
+    }
+
+    func resolveIntradayWithFallback(
+        symbol: String,
+        invoke: (String, [String: Any]) async throws -> Data
+    ) async throws -> [IntradayPoint] {
         var lastError: Error?
 
         // Tier 1: Fast regular-session intraday (30-390 points)
         do {
-            let data = try await callTool(
-                config: config,
-                toolName: "intraday",
-                arguments: [
+            let data = try await invoke(
+                "intraday",
+                [
                     "symbol": symbol,
                     "trade_sessions": "intraday",
-                ],
-                bearerToken: bearerToken
+                ]
             )
             let parsed = try LongbridgeResponseParser.parseIntraday(json: data)
             if parsed.count >= 2 {
@@ -73,14 +85,12 @@ public actor MCPClient {
 
         // Tier 2: Extended sessions (pre-market / post-market / overnight)
         do {
-            let data = try await callTool(
-                config: config,
-                toolName: "intraday",
-                arguments: [
+            let data = try await invoke(
+                "intraday",
+                [
                     "symbol": symbol,
                     "trade_sessions": "all",
-                ],
-                bearerToken: bearerToken
+                ]
             )
             let parsed = try LongbridgeResponseParser.parseIntraday(json: data)
             if parsed.count >= 2 {
@@ -94,17 +104,15 @@ public actor MCPClient {
 
         // Tier 3: 5-minute candlesticks converted to intraday line with VWAP
         do {
-            let data = try await callTool(
-                config: config,
-                toolName: "candlesticks",
-                arguments: [
+            let data = try await invoke(
+                "candlesticks",
+                [
                     "symbol": symbol,
                     "period": "5m",
                     "count": 78,
                     "forward_adjust": true,
                     "trade_sessions": "all",
-                ],
-                bearerToken: bearerToken
+                ]
             )
             let bars = try LongbridgeResponseParser.parseCandlesticks(json: data)
             let points = LongbridgeResponseParser.intradayPoints(from: bars)

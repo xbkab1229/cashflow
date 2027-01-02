@@ -634,4 +634,141 @@ final class CashflowCoreTests: XCTestCase {
         XCTAssertTrue(MCPReadOnlyPolicy.isAllowed(toolName: "QUOTE"))
         XCTAssertTrue(MCPReadOnlyPolicy.isAllowed(toolName: " Quote "))
     }
+
+    func testFetchIntradayTier1SucceedsWithoutFallback() async throws {
+        actor CallLog {
+            var entries: [(tool: String, session: String?)] = []
+            func record(tool: String, session: String?) { entries.append((tool, session)) }
+        }
+        let log = CallLog()
+        let client = MCPClient()
+        let tier1 = """
+            {"lines":[
+              {"price":"200.0","avg_price":"200.0","volume":"100","timestamp":"2026-12-30T09:30:00-05:00"},
+              {"price":"201.5","avg_price":"200.9","volume":"150","timestamp":"2026-12-30T09:31:00-05:00"}
+            ]}
+            """.data(using: .utf8)!
+
+        let points = try await client.resolveIntradayWithFallback(symbol: "AAPL.US") { tool, args in
+            await log.record(tool: tool, session: args["trade_sessions"] as? String)
+            return tier1
+        }
+        let entries = await log.entries
+        XCTAssertEqual(points.count, 2)
+        XCTAssertEqual(points[1].price, 201.5, accuracy: 0.001)
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertEqual(entries[0].tool, "intraday")
+        XCTAssertEqual(entries[0].session, "intraday")
+    }
+
+    func testFetchIntradayFallsBackToExtendedSessionThenFiveMinuteCandles() async throws {
+        actor CallLog {
+            var entries: [(tool: String, session: String?, period: String?, count: Int?)] = []
+            func record(tool: String, session: String?, period: String?, count: Int?) {
+                entries.append((tool, session, period, count))
+            }
+        }
+
+        // Case A: Tier 1 has only 1 point -> falls back to Tier 2 ("all")
+        let logA = CallLog()
+        let clientA = MCPClient()
+        let singlePoint = """
+            {"lines":[{"price":"200.0","avg_price":"200.0","volume":"10","timestamp":"2026-12-30T09:30:00-05:00"}]}
+            """.data(using: .utf8)!
+        let extendedPoints = """
+            {"lines":[
+              {"price":"198.0","avg_price":"198.0","volume":"50","timestamp":"2026-12-30T08:00:00-05:00"},
+              {"price":"199.5","avg_price":"198.8","volume":"80","timestamp":"2026-12-30T08:05:00-05:00"}
+            ]}
+            """.data(using: .utf8)!
+
+        let resA = try await clientA.resolveIntradayWithFallback(symbol: "AAPL.US") { tool, args in
+            let session = args["trade_sessions"] as? String
+            await logA.record(
+                tool: tool, session: session, period: args["period"] as? String, count: args["count"] as? Int)
+            return session == "intraday" ? singlePoint : extendedPoints
+        }
+        let entriesA = await logA.entries
+        XCTAssertEqual(resA.count, 2)
+        XCTAssertEqual(resA[0].price, 198.0, accuracy: 0.001)
+        XCTAssertEqual(entriesA.count, 2)
+        XCTAssertEqual(entriesA[1].tool, "intraday")
+        XCTAssertEqual(entriesA[1].session, "all")
+
+        // Case B: Tier 1 throws, Tier 2 empty -> falls back to Tier 3 (5m candles with VWAP)
+        let logB = CallLog()
+        let clientB = MCPClient()
+        let emptyIntraday = "{\"lines\":[]}".data(using: .utf8)!
+        let candles5m = """
+            {"candlesticks":[
+              {"open":"100","high":"103","low":"99","close":"101","volume":"100","timestamp":"2026-12-30T09:30:00-05:00"},
+              {"open":"101","high":"105","low":"101","close":"103","volume":"300","timestamp":"2026-12-30T09:35:00-05:00"}
+            ]}
+            """.data(using: .utf8)!
+
+        let resB = try await clientB.resolveIntradayWithFallback(symbol: "MSFT.US") { tool, args in
+            let session = args["trade_sessions"] as? String
+            await logB.record(
+                tool: tool, session: session, period: args["period"] as? String, count: args["count"] as? Int)
+            if tool == "intraday" && session == "intraday" {
+                throw MCPClientError.protocolError("no_data")
+            }
+            if tool == "intraday" && session == "all" {
+                return emptyIntraday
+            }
+            return candles5m
+        }
+        let entriesB = await logB.entries
+        XCTAssertEqual(entriesB.count, 3)
+        XCTAssertEqual(entriesB[2].tool, "candlesticks")
+        XCTAssertEqual(entriesB[2].period, "5m")
+        XCTAssertEqual(entriesB[2].count, 78)
+        XCTAssertEqual(resB.count, 2)
+        XCTAssertEqual(resB[0].avgPrice ?? 0, 101.0, accuracy: 0.001)
+        XCTAssertEqual(resB[1].avgPrice ?? 0, 102.5, accuracy: 0.001)
+    }
+
+    func testFetchIntradayShortCircuitsUnauthorizedAndPropagatesErrorWhenAllTiersFail() async {
+        actor Counter {
+            var count = 0
+            func inc() { count += 1 }
+        }
+
+        // Case A: reauth error on Tier 1 must throw .unauthorized after exactly 1 call
+        let counterA = Counter()
+        let clientA = MCPClient()
+        let reauthEnvelope = """
+            {"error_code":1001,"error_reason":"scope_missing","recoverable":"reauth"}
+            """.data(using: .utf8)!
+        do {
+            _ = try await clientA.resolveIntradayWithFallback(symbol: "AAPL.US") { _, _ in
+                await counterA.inc()
+                return reauthEnvelope
+            }
+            XCTFail("Expected unauthorized")
+        } catch let error as MCPClientError {
+            XCTAssertEqual(error, .unauthorized)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        let callsA = await counterA.count
+        XCTAssertEqual(callsA, 1)
+
+        // Case B: all 3 tiers fail -> throws last tier's protocolError after 3 calls
+        let counterB = Counter()
+        let clientB = MCPClient()
+        do {
+            _ = try await clientB.resolveIntradayWithFallback(symbol: "NVDA.US") { tool, _ in
+                await counterB.inc()
+                throw MCPClientError.protocolError(tool == "candlesticks" ? "candles_failed" : "intraday_failed")
+            }
+            XCTFail("Expected protocolError")
+        } catch let error as MCPClientError {
+            XCTAssertEqual(error, .protocolError("candles_failed"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        let callsB = await counterB.count
+        XCTAssertEqual(callsB, 3)
+    }
 }
