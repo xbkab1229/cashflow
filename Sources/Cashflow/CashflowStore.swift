@@ -18,6 +18,7 @@ final class CashflowStore {
     private let oauthClient = MCPOAuthClient()
 
     var onStatusBarUpdate: (() -> Void)?
+    var onWakeHoldingsRefresh: (() -> Void)?
 
     var salaryConfig: SalaryConfig {
         didSet {
@@ -88,6 +89,7 @@ final class CashflowStore {
 
     private var tickerTask: Task<Void, Never>?
     private var hintTask: Task<Void, Never>?
+    nonisolated(unsafe) private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
     private var celebratedGoalKeys: Set<String> = []
     private let enablePersistence: Bool
     private let enableTicker: Bool
@@ -106,7 +108,9 @@ final class CashflowStore {
         defaults: UserDefaults,
         enablePersistence: Bool,
         enableTicker: Bool,
-        accessesSystemServices: Bool
+        accessesSystemServices: Bool,
+        workspaceNotificationCenter: NotificationCenter? = nil,
+        calendarNotificationCenter: NotificationCenter? = nil
     ) {
         self.defaults = defaults
         self.enablePersistence = enablePersistence
@@ -152,8 +156,18 @@ final class CashflowStore {
 
         syncInputTextsFromConfig()
         refreshMenuBarDisplay()
+        startSystemLifecycleObservers(
+            workspaceCenter: workspaceNotificationCenter,
+            calendarCenter: calendarNotificationCenter
+        )
         if enableTicker {
             startTicker()
+        }
+    }
+
+    deinit {
+        for (center, token) in lifecycleObservers {
+            center.removeObserver(token)
         }
     }
 
@@ -741,7 +755,7 @@ final class CashflowStore {
         return sessions.contains { heldMarkets.contains($0.market) && $0.isActiveSession }
     }
 
-    private func startHoldingsPollingLoop() {
+    private func startHoldingsPollingLoop(immediateRefresh: Bool = false) {
         holdingsPollTask?.cancel()
         holdingsPollTask = Task { [weak self] in
             var tick = 0
@@ -754,7 +768,7 @@ final class CashflowStore {
 
                 if self.holdings.isEmpty || self.marketUpdatedAt == nil {
                     await self.refreshMarket(silent: false)
-                } else if tick > 0 && tick % 20 == 0 {
+                } else if (tick == 0 && immediateRefresh) || (tick > 0 && tick % 20 == 0) {
                     await self.refreshMarket(silent: true)
                 } else if tick > 0 {
                     await self.refreshLiveQuotesOnly()
@@ -762,8 +776,7 @@ final class CashflowStore {
 
                 if let sym = self.activeDetailSymbol,
                     self.selectedChartTimeframe == .intraday,
-                    tick > 0,
-                    tick % 5 == 0
+                    (tick == 0 && immediateRefresh) || (tick > 0 && tick % 5 == 0)
                 {
                     await self.loadChart(for: sym, timeframe: .intraday, force: true, silent: true)
                 }
@@ -929,6 +942,55 @@ final class CashflowStore {
             size: 15
         )
         onStatusBarUpdate?()
+    }
+
+    func handleSystemWakeOrDayChange(at now: Date = Date(), calendar: Calendar = .current) {
+        hintTask?.cancel()
+        hintTask = nil
+        menuBarHint = nil
+        evaluateGoalMilestones(at: now, calendar: calendar)
+        refreshMenuBarDisplay(at: now)
+        guard isHoldingsViewVisible && isOAuthConnected else { return }
+        if let onWakeHoldingsRefresh {
+            onWakeHoldingsRefresh()
+        } else {
+            startHoldingsPollingLoop(immediateRefresh: true)
+        }
+    }
+
+    private func startSystemLifecycleObservers(
+        workspaceCenter: NotificationCenter?,
+        calendarCenter: NotificationCenter?
+    ) {
+        let effectiveWorkspace =
+            workspaceCenter ?? (accessesSystemServices ? NSWorkspace.shared.notificationCenter : nil)
+        let effectiveCalendar = calendarCenter ?? (accessesSystemServices ? NotificationCenter.default : nil)
+
+        if let effectiveWorkspace {
+            let token = effectiveWorkspace.addObserver(
+                forName: NSWorkspace.didWakeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.handleSystemWakeOrDayChange()
+                }
+            }
+            lifecycleObservers.append((effectiveWorkspace, token))
+        }
+
+        if let effectiveCalendar {
+            let token = effectiveCalendar.addObserver(
+                forName: .NSCalendarDayChanged,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.handleSystemWakeOrDayChange()
+                }
+            }
+            lifecycleObservers.append((effectiveCalendar, token))
+        }
     }
 
     private func startTicker() {

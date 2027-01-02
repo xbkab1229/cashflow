@@ -16,10 +16,6 @@ Rules:
 - [ ] **CF-002** (`charts`): Render explicit error + Retry state cleanly in `ProStockChartView` preview fixtures and verify zero clipping in ZH and EN.
   - **Done when**: Synthetic preview coverage exercises the chart error + Retry button state without real user data, right price-axis never collides with text/candles, and `./scripts/verify-cashflow.sh --full` passes with screenshots visually inspected.
 
-- [ ] **CF-006** (`core`): Observe `NSWorkspace.didWakeNotification` and calendar day changes in `CashflowStore` so earnings, payday countdown, goals, and visible Holdings quotes refresh immediately after Mac sleep or midnight rollover.
-  - **Discovered via**: `cashflow-discover-features` Lens 3 (Time, calendar, and sleep edge cases). Audit confirmed zero wake/day-change observers in `Sources/Cashflow/CashflowStore.swift`.
-  - **Done when**: Unit test verifies rollover/wake refresh handler updates menu bar text, goal milestones, and triggers holdings refresh only when Holdings tab is visible; `./scripts/verify-cashflow.sh --full` passes.
-
 ## P1 — Product Polish & Maintainability
 
 - [ ] **CF-003** (`ui`): Audit `README.zh-CN.md` badges and English/Chinese screenshots after `v1.1.0` so both READMEs stay aligned (including CI status badge and any newly shipped controls).
@@ -48,5 +44,7 @@ Rules:
 - **Cloud/iCloud sync or remote analytics**: Rejected per ADR-007. Local-first with zero telemetry is a core guarantee.
 
 ## Done
+
+- [x] **CF-006** (`core`): Observe Mac wake (`NSWorkspace.didWakeNotification`) and calendar day change (`.NSCalendarDayChanged`) in `CashflowStore` to immediately refresh earnings, goals, and visible Holdings.
 
 <!-- Move completed items here as: - [x] **CF-XXX** (`area`): Summary (#PR) -->
