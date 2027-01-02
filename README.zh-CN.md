@@ -119,13 +119,18 @@ flowchart LR
   Policy --> LB["长桥 MCP (HTTPS + OAuth 2.1)"]
 ```
 
-仓库采用 **AI-Friendly 单一规范架构**：根目录 [`AGENTS.md`](./AGENTS.md) 作为唯一权威指南，[`CLAUDE.md`](./CLAUDE.md) 与 [`GEMINI.md`](./GEMINI.md) 只做轻量指针引导；`.agents/skills/` 内置了 3 个 Cashflow 项目技能与来自 [`poteto/plugins`（`pstack`）](https://github.com/poteto/plugins/tree/main/pstack) 的 33 个通用工程技能（MIT 协议，作者 `@poteto`），`.gemini/skills`、`.claude/skills`、`.codex/skills` 均以相对软链接指向它。
+仓库采用 **AI-Friendly 单一规范架构**：根目录 [`AGENTS.md`](./AGENTS.md) 作为唯一权威指南，[`CLAUDE.md`](./CLAUDE.md) 与 [`GEMINI.md`](./GEMINI.md) 只做轻量指针引导；`.agents/skills/` 内置了 6 个 Cashflow 项目技能与来自 [`poteto/plugins`（`pstack`）](https://github.com/poteto/plugins/tree/main/pstack) 的 33 个通用工程技能（MIT 协议，作者 `@poteto`），`.gemini/skills`、`.claude/skills`、`.codex/skills` 均以相对软链接指向它。
+
+同时集成了借鉴自 `@poteto`（`noodle`、`verification-skill-example`、`brainmaxxing`）的 **找活 → 开发 → 自验证 → 复盘** 自主工作流：有序任务队列（`.agents/backlog/todos.md`）、项目经验与决策记忆（`.agents/brain/`）、按功能组织的验证地图（`.agents/skills/cashflow-verify/references/features/`），以及统一本地验证脚本（`./scripts/verify-cashflow.sh --doctor|--quick|--full`）。
 
 ```text
 Cashflow/
 ├── AGENTS.md                        # AI 编程助手统一规范入口
 ├── CLAUDE.md / GEMINI.md            # 轻量引导，指向 AGENTS.md 与 skills
-├── .agents/skills/                  # 项目技能单一来源
+├── .agents/
+│   ├── backlog/todos.md             # 有序 P0–P2 自主任务队列
+│   ├── brain/                       # 经验教训、架构决策与索引
+│   └── skills/                      # 项目与通用工程技能单一来源
 ├── .gemini/skills -> ../.agents/skills
 ├── .claude/skills -> ../.agents/skills
 ├── .codex/skills  -> ../.agents/skills
@@ -159,7 +164,9 @@ Cashflow/
 ├── Tests/
 │   ├── CashflowCoreTests/           # CashflowCore 单元测试
 │   └── CashflowTests/               # CashflowStore 单元测试
-├── scripts/build-app.sh             # 打包与 ad-hoc 签名
+├── scripts/
+│   ├── build-app.sh                 # 打包与 ad-hoc 签名
+│   └── verify-cashflow.sh           # 一键自检、格式检查、单测、构建与预览渲染
 └── docs/assets/                     # 2x Retina 预览截图
 ```
 

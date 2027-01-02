@@ -120,13 +120,18 @@ flowchart LR
   Policy --> LB["Longbridge MCP (HTTPS + OAuth 2.1)"]
 ```
 
-This repository is also **AI-Friendly**: [`AGENTS.md`](./AGENTS.md) is the single source of truth, with thin pointers in [`CLAUDE.md`](./CLAUDE.md) and [`GEMINI.md`](./GEMINI.md). `.agents/skills/` bundles Cashflow's 3 project skills alongside 33 upstream engineering skills from [`poteto/plugins` (`pstack`)](https://github.com/poteto/plugins/tree/main/pstack) (MIT License, by `@poteto`), symlinked into `.gemini/skills`, `.claude/skills`, and `.codex/skills`.
+This repository is also **AI-Friendly**: [`AGENTS.md`](./AGENTS.md) is the single source of truth, with thin pointers in [`CLAUDE.md`](./CLAUDE.md) and [`GEMINI.md`](./GEMINI.md). `.agents/skills/` bundles Cashflow's 6 project skills alongside 33 upstream engineering skills from [`poteto/plugins` (`pstack`)](https://github.com/poteto/plugins/tree/main/pstack) (MIT License, by `@poteto`), symlinked into `.gemini/skills`, `.claude/skills`, and `.codex/skills`.
+
+It also includes a `@poteto`-inspired **Find Work → Build → Self-Verify → Reflect** workflow (adapted from `noodle`, `verification-skill-example`, and `brainmaxxing`): a prioritized backlog (`.agents/backlog/todos.md`), durable project memory (`.agents/brain/`), behavior-level verification guides (`.agents/skills/cashflow-verify/references/features/`), and a unified local harness (`./scripts/verify-cashflow.sh --doctor|--quick|--full`).
 
 ```text
 Cashflow/
 ├── AGENTS.md                        # Canonical guide for AI coding agents
 ├── CLAUDE.md / GEMINI.md            # Thin pointers to AGENTS.md + skills
-├── .agents/skills/                  # Canonical project workflows
+├── .agents/
+│   ├── backlog/todos.md             # Ordered P0–P2 autonomous work queue
+│   ├── brain/                       # Lessons, ADRs & index
+│   └── skills/                      # Canonical project & engineering workflows
 ├── .gemini/skills -> ../.agents/skills
 ├── .claude/skills -> ../.agents/skills
 ├── .codex/skills  -> ../.agents/skills
@@ -160,7 +165,9 @@ Cashflow/
 ├── Tests/
 │   ├── CashflowCoreTests/           # XCTest suite for CashflowCore
 │   └── CashflowTests/               # XCTest suite for CashflowStore
-├── scripts/build-app.sh             # Packages & ad-hoc signs build/Cashflow.app
+├── scripts/
+│   ├── build-app.sh                 # Packages & ad-hoc signs build/Cashflow.app
+│   └── verify-cashflow.sh           # Doctor, strict lint, tests, build & previews
 └── docs/assets/                     # 2x Retina README previews
 ```
 
