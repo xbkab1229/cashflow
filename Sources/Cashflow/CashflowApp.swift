@@ -273,6 +273,27 @@ enum CashflowEntry {
         sHoldings.selectedChartTimeframe = .day
         snapshot(PopoverContentView(nav: nDetail).environment(sHoldings), name: "holding-kline-zh.png")
 
+        // 5d. Holding Chart Error + Retry States (ZH & EN)
+        let savedIntraday = sHoldings.intradayPoints["AAPL.US"]
+        let savedMarketConfig = sHoldings.marketConfig
+        sHoldings.marketConfig.enabled = false
+        sHoldings.marketConfig.command = ""
+        sHoldings.intradayPoints["AAPL.US"] = []
+        sHoldings.selectedChartTimeframe = .intraday
+        sHoldings.isLoadingIntraday = false
+        sHoldings.chartError = "行情连接超时，请稍后重试"
+        sHoldings.salaryConfig.language = .zhHans
+        snapshot(PopoverContentView(nav: nDetail).environment(sHoldings), name: "holding-chart-error-zh.png")
+
+        sHoldings.chartError = "Market data timed out. Please retry."
+        sHoldings.salaryConfig.language = .en
+        snapshot(PopoverContentView(nav: nDetail).environment(sHoldings), name: "holding-chart-error-en.png")
+
+        sHoldings.marketConfig = savedMarketConfig
+        sHoldings.chartError = nil
+        sHoldings.intradayPoints["AAPL.US"] = savedIntraday
+        sHoldings.salaryConfig.language = .zhHans
+
         // 6. Settings In-Card Logo Picker Sheet ZH Light
         let nLogo = PopoverNavigationState()
         nLogo.showingSettings = true
