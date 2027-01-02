@@ -11,12 +11,13 @@ UPDATE_PREVIEWS=0
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/verify-cashflow.sh [--doctor|--quick|--full] [--keep-previews <dir>] [--update-previews <dir>]
+Usage: ./scripts/verify-cashflow.sh [--doctor|--quick|--ui-smoke|--full] [--keep-previews <dir>] [--update-previews <dir>]
 
 Modes:
   --doctor                 Check toolchain, branch, skill symlinks, brain/backlog, and app signature
   --quick                  Run --doctor, swift-format lint --strict, and swift test
-  --full (default)         Run --quick, build-app.sh, codesign verify, and offscreen preview render
+  --ui-smoke               Build app if missing and run interactive offscreen UI smoke checks
+  --full (default)         Run --quick, build-app.sh, codesign verify, offscreen previews, and --ui-smoke
 
 Preview options (for --full):
   --keep-previews <dir>    Render preview PNGs into <dir> and leave them on disk
@@ -34,6 +35,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --quick)
       MODE="quick"
+      shift
+      ;;
+    --ui-smoke)
+      MODE="ui-smoke"
       shift
       ;;
     --full)
@@ -70,6 +75,7 @@ LINT_STATUS="skip"
 TEST_STATUS="skip"
 BUILD_STATUS="skip"
 PREVIEW_STATUS="skip"
+UI_SMOKE_STATUS="skip"
 TEST_SUMMARY=""
 PREVIEW_SUMMARY=""
 TEMP_PREVIEW_DIR=""
@@ -236,6 +242,21 @@ run_build_and_previews() {
   fi
 }
 
+run_ui_smoke() {
+  echo "==> Interactive UI smoke checks"
+  if [[ ! -x "$ROOT_DIR/build/Cashflow.app/Contents/MacOS/Cashflow" ]]; then
+    echo "  build/Cashflow.app not found; building first..."
+    ./scripts/build-app.sh
+    BUILD_STATUS="pass"
+  fi
+  if "$ROOT_DIR/build/Cashflow.app/Contents/MacOS/Cashflow" --ui-smoke; then
+    UI_SMOKE_STATUS="pass"
+  else
+    UI_SMOKE_STATUS="fail"
+    exit 1
+  fi
+}
+
 print_evidence() {
   local sha branch
   sha="$(git rev-parse --short HEAD)"
@@ -250,6 +271,7 @@ Lint:     $LINT_STATUS
 Tests:    $TEST_STATUS${TEST_SUMMARY:+ ($TEST_SUMMARY)}
 Build:    $BUILD_STATUS
 Previews: $PREVIEW_STATUS${PREVIEW_SUMMARY:+ ($PREVIEW_SUMMARY)}
+UISmoke:  $UI_SMOKE_STATUS
 LiveData: untouched (UserDefaults/Keychain not modified)
 -----------------------------
 EOF
@@ -262,5 +284,8 @@ if [[ "$MODE" == "quick" || "$MODE" == "full" ]]; then
 fi
 if [[ "$MODE" == "full" ]]; then
   run_build_and_previews
+  run_ui_smoke
+elif [[ "$MODE" == "ui-smoke" ]]; then
+  run_ui_smoke
 fi
 print_evidence

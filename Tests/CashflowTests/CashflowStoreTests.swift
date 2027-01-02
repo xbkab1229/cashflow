@@ -267,4 +267,44 @@ final class CashflowStoreTests: XCTestCase {
         XCTAssertEqual(separate?.mode, .separate)
         XCTAssertEqual(separate?.unmatchedHoldings.first?.currency, "USD")
     }
+
+    @MainActor
+    func testPopoverNavigationStateTransitionsAndCallbacks() {
+        let nav = PopoverNavigationState()
+        var settingsEvents: [Bool] = []
+        var navChangeCount = 0
+        nav.onSettingsVisibilityChange = { settingsEvents.append($0) }
+        nav.onNavigationChange = { navChangeCount += 1 }
+
+        nav.selectTab(.market)
+        XCTAssertEqual(nav.activeTab, .market)
+        XCTAssertEqual(navChangeCount, 1)
+
+        nav.openHoldingDetail("AAPL.US")
+        XCTAssertEqual(nav.selectedHoldingSymbol, "AAPL.US")
+        XCTAssertEqual(navChangeCount, 2)
+
+        nav.closeHoldingDetail()
+        XCTAssertNil(nav.selectedHoldingSymbol)
+        XCTAssertEqual(navChangeCount, 3)
+
+        nav.openHoldingDetail("MSFT.US")
+        nav.setShowingLogoSheet(true)
+        nav.setShowingSettings(true)
+        XCTAssertTrue(nav.showingSettings)
+        XCTAssertFalse(nav.showingLogoSheet)
+        XCTAssertNil(nav.selectedHoldingSymbol)
+        XCTAssertEqual(settingsEvents, [true])
+
+        nav.selectSettingsTab(.display)
+        XCTAssertEqual(nav.settingsTab, .display)
+        nav.selectSettingsTab(.market)
+        XCTAssertEqual(nav.settingsTab, .market)
+
+        nav.setShowingLogoSheet(true)
+        nav.setShowingSettings(false)
+        XCTAssertFalse(nav.showingSettings)
+        XCTAssertFalse(nav.showingLogoSheet)
+        XCTAssertEqual(settingsEvents, [true, false])
+    }
 }

@@ -1,48 +1,90 @@
 ---
 name: cashflow-autonomous-loop
-description: Run Cashflow's end-to-end autonomous development loop inspired by @poteto (noodle + verification-skill + brainmaxxing + poteto-mode): orient, find one narrow task, build in verifiable units, self-verify, open a PR, and reflect.
+description: Run Cashflow's autonomous loop deeply wired into @poteto's pstack (poteto-mode, autonomous-run, show-me-your-work, reflect, unslop) plus Cashflow's feature discovery and interactive UI smoke harness.
 ---
 
-# Cashflow Autonomous Loop
+# Cashflow autonomous loop
 
-End-to-end workflow combining `@poteto`'s **Find Work (`noodle`) → Build (`pstack`) → Self-Verify (`verification-skill`) → Reflect (`brainmaxxing`)** cycle with Cashflow's protected `main` governance.
+End-to-end loop that connects Cashflow's scripts and skills directly to the bundled `pstack` skills in `.agents/skills/` (`.agents/skills/poteto-mode/SKILL.md` and `playbooks/autonomous-run.md`).
 
-## 6 Stages
+## Cursor to Cashflow and Antigravity adapter
 
-### 1. Orient
-- Read `AGENTS.md` and `.agents/brain/index.md` (and skim `lessons.md` / `decisions.md` for the area you expect to touch).
-- Run `./scripts/verify-cashflow.sh --doctor` to confirm toolchain, branch, skill symlinks, and bundle state.
+`poteto-mode` and `pstack` originate in Cursor. Map Cursor-only names to their local equivalents before starting a run:
 
-### 2. Find Work
-- Follow `cashflow-find-work`:
+| Upstream `pstack` reference | Cashflow / Antigravity equivalent |
+| :--- | :--- |
+| `/loop` | User-invoked `/goal` or `/schedule`, or a bounded manual loop |
+| `control-ui` / `control-cli` | `./scripts/verify-cashflow.sh --ui-smoke` and `--full` offscreen 2x previews |
+| `deslop` | `unslop` plus a critical `git diff` pass for dead code and scope creep |
+| `babysit` | `gh pr checks` plus skeptical review of every PR comment (fix, dismiss with reason, or ask) |
+| `poteto-agent` / `Task` | `invoke_subagent` (`research` for read-only exploration, `self` for isolated work) |
+| `create-skill` | Edit `.agents/skills/<name>/SKILL.md` per `poteto-mode/playbooks/authoring-a-skill.md`, then run `--doctor` |
+
+Always obey `AGENTS.md` safety rules over any bundled upstream skill. Never merge a PR unless CI is green, never force-push `main`, never touch live `UserDefaults` (`dev.cashflow.app`) or macOS Keychain, and never commit secrets or Apple signing credentials.
+
+## Principles discipline
+
+Read the leaf skill in `.agents/skills/principle-*/SKILL.md` for every principle that applies before acting:
+- `principle-experience-first` for UX, copy, and feature-scope tradeoffs.
+- `principle-prove-it-works` before claiming done or reporting UI behavior.
+- `principle-build-the-lever` when adding repeatable checks instead of manual steps.
+- `principle-laziness-protocol` to size diffs small and delete rather than layer.
+- `principle-sequence-verifiable-units` to split edits into checks that pass one by one.
+- `principle-encode-lessons-in-structure` when a gotcha repeats; put it in `verify-cashflow.sh` or tests instead of only prose.
+
+In the PR body and final reply, cite **only** principles that changed a concrete decision, and name the exact choice each one changed.
+
+## Stages
+
+### 1. Orient and state the exit predicate
+- Read `AGENTS.md` and `.agents/brain/index.md` (`lessons.md` and `decisions.md`).
+- Run `./scripts/verify-cashflow.sh --doctor`.
+- Write a single checkable **exit predicate** before iteration 1 (for example: `CF-006 tests green, verify-cashflow.sh --full passes including UISmoke, PR opened`). Never relax the predicate to declare victory.
+- Start a local decision trail via `show-me-your-work` (`.audit/` is gitignored):
+  ```bash
+  .agents/skills/show-me-your-work/scripts/log.sh .audit/<task-slug>.tsv orient "stated exit predicate" "autonomous-run rule" "AGENTS.md" "open"
+  ```
+
+### 2. Find work (or discover features)
+- Follow `cashflow-find-work` strictly top-down:
   1. Failing CI or PR review feedback.
   2. Open GitHub issues.
   3. Top unchecked item in `.agents/backlog/todos.md`.
-  4. Self-audit sweep (only when 1–3 are empty).
-- Lock **one narrow PR** with explicit **Done when** criteria. Do not bundle unrelated work.
+  4. `cashflow-discover-features` sweep when tiers 1 to 3 are clear.
+- Lock **one narrow PR**. Do not mix refactoring with behavior changes.
 
-### 3. Isolate & Plan
-- Sync `main` and branch off it (`git pull --ff-only origin main && git checkout -b <type>/<slug>`). Never commit directly to `main`.
-- List the exact files you expect to edit and the minimal verification command(s).
+### 3. Isolate and design
+- Sync `main` and create an isolated branch (or worktree when running parallel work):
+  - Standard branch: `git pull --ff-only origin main && git checkout -b <type>/<slug>`
+  - Optional worktree (noodle-style): `git worktree add ../Cashflow-wt-<slug> -b <type>/<slug> main`
+- Route nontrivial design choices through the matching `pstack` skill before coding:
+  - Unknown flow or placement question: `how`.
+  - Changes crossing module boundaries: `architect`.
+  - Contested tradeoff or risky security boundary: `interrogate`.
+  - Empirical UI or layout fork you can observe instead of asking: `poteto-mode/playbooks/prototype.md`.
+- Name the data shape first before writing Swift code.
 
-### 4. Build in Verifiable Units
-- Make small, surgical edits following `AGENTS.md` invariants (Swift 6 `Sendable`/`@MainActor`, fixed `PanelMetrics`, plain bilingual `L10n`, 7-tool `MCPReadOnlyPolicy`).
-- Write or update unit tests alongside behavior changes (follow `tdd` when fixing a bug with a clean unit seam).
-- After each cohesive change, run `./scripts/verify-cashflow.sh --quick`.
+### 4. Build in verifiable units
+- Follow `AGENTS.md` invariants (Swift 6 `Sendable` and `@MainActor`, fixed `PanelMetrics`, plain bilingual `L10n`, 7-tool `MCPReadOnlyPolicy`).
+- Add or update unit tests alongside behavior changes (`tdd` when fixing a bug with a clean seam).
+- Run `./scripts/verify-cashflow.sh --quick` after each cohesive unit.
+- **Revert rule (`autonomous-run.md`).** If a change fails to advance the exit predicate, revert it immediately instead of leaving "might help" code behind. Log the revert in `.audit/<task-slug>.tsv`.
 
-### 5. Self-Verify & Self-Review
-- Run the proof bar required by `cashflow-verify` (`--full` for UI/layout/chart/packaging changes, visually inspecting rendered PNGs via `read_file`).
-- Review your own `git diff` critically: check for dead code, scope creep, jargon in `L10n.swift`, leaked user data, or broken doc links.
-- Apply `unslop` if comments/docs/copy feel verbose or robotic.
+### 5. Self-verify, unslop, and review
+- Run the proof bar required by `cashflow-verify` (`--full` including `--ui-smoke` and visual inspection of affected preview PNGs for any UI, layout, copy, navigation, or chart change).
+- Inspect `git diff` critically for dead code, scope creep, jargon in `L10n.swift`, or leaked user data.
+- Run `unslop` on all new prose, comments, copy, and the PR description.
+- Keep one row per decision/iteration in `.audit/<task-slug>.tsv` and audit it against what actually ran.
 
-### 6. Ship & Reflect
-- Update `.agents/backlog/todos.md` (move closed item to **Done** once PR opens/merges) and append **at most one crisp note** to `.agents/brain/lessons.md` or `.agents/brain/decisions.md` if you discovered a durable gotcha or settled a tradeoff.
+### 6. Ship and reflect
+- Move closed backlog items to `Done` in `.agents/backlog/todos.md` in the same PR.
 - Commit with `Co-authored-by: Antigravity <antigravity@google.com>`.
-- Push the feature branch separately (`git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -u origin <branch>`).
-- Open a PR via `gh pr create --base main --head <branch> ...` (separate shell command from `git`) including the `Verification Evidence` block.
-- Check `gh pr checks`. **Never merge a PR unless CI is green**, and stop for user review unless the user explicitly authorized auto-merge.
+- Push separately using `git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -u origin <branch>`.
+- Open a PR via `gh pr create` (separate shell command from `git`) with the `Verification Evidence` block from `verify-cashflow.sh`.
+- Check `gh pr checks`. Never merge until CI is green; leave the PR open for human review unless explicitly authorized.
+- Close with `reflect`: append one crisp durable note to `.agents/brain/lessons.md` or `.agents/brain/decisions.md` if a real gotcha or tradeoff surfaced, or promote a repeatable check into `scripts/verify-cashflow.sh`.
 
-## Circuit Breaker
+## Circuit breaker
 
-- Allow **at most 2 fix iterations** on the same failing lint/test/build/preview issue.
-- On the 2nd failure (or if an assumption in the plan/backlog proves false), stop, report exact evidence and hypotheses, and ask the user or re-plan instead of guessing a 3rd workaround.
+- Stop after **2 consecutive iterations** with no progress on the exit predicate (or 2 failed fix attempts on the same issue).
+- Surface the exact command output, hypotheses, and reverted attempts instead of spinning.

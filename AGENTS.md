@@ -55,11 +55,14 @@ Cashflow/
 ## Build, Test & Verify Commands
 Run the unified harness before pushing (runs the same checks CI runs, plus preview checks):
 ```bash
-# Full proof bar: doctor + strict lint + tests + build + codesign + offscreen previews
+# Full proof bar: doctor + strict lint + tests + build + codesign + offscreen previews + UI smoke
 ./scripts/verify-cashflow.sh --full
 
 # Fast dev loop: doctor + strict lint + unit tests
 ./scripts/verify-cashflow.sh --quick
+
+# Interactive offscreen UI smoke checks (open, resize, shortcuts, tabs, Esc stack)
+./scripts/verify-cashflow.sh --ui-smoke
 
 # Environment, branch, symlink, brain/backlog & bundle health check
 ./scripts/verify-cashflow.sh --doctor
@@ -78,19 +81,20 @@ build/Cashflow.app/Contents/MacOS/Cashflow --render-previews docs/assets
 GitHub Actions runs those lint, test, and build commands on `macos-26-intel` with Xcode 26.6 for every pull request and for pushes to `main`. Do not merge until that workflow is green.
 
 ## Autonomous Workflow
-Cashflow integrates `@poteto`'s **Find Work → Build → Self-Verify → Reflect** loop (adapted from `noodle`, `verification-skill-example`, and `brainmaxxing`):
-1. Start at `.agents/brain/index.md` (`lessons.md` and `decisions.md`) and run `./scripts/verify-cashflow.sh --doctor`.
-2. Select **one narrow task** with `cashflow-find-work` (CI/PR feedback → open issues → top unchecked item in `.agents/backlog/todos.md` → self-audit sweep).
-3. Branch off `main`, implement in small verifiable units, and follow `cashflow-verify` (`./scripts/verify-cashflow.sh --full` + visual inspection for UI/chart changes).
-4. Record durable lessons/decisions in `.agents/brain/` and close completed items in `.agents/backlog/todos.md` in the same PR. Stop after 2 failed fix attempts on the same issue and re-plan.
+Cashflow integrates `@poteto`'s **Find Work → Build → Self-Verify → Reflect** loop (wired directly to the bundled `pstack` skills `poteto-mode`, `autonomous-run`, `show-me-your-work`, `reflect`, and `unslop`, plus `noodle`, `verification-skill-example`, and `brainmaxxing` concepts):
+1. Start at `.agents/brain/index.md` (`lessons.md` and `decisions.md`), run `./scripts/verify-cashflow.sh --doctor`, state an exit predicate, and log decisions locally in `.audit/<task-slug>.tsv` via `show-me-your-work` (gitignored).
+2. Select **one narrow task** with `cashflow-find-work` (CI/PR feedback → open issues → top unchecked item in `.agents/backlog/todos.md` → `cashflow-discover-features` sweep with anti-bloat guardrails).
+3. Branch off `main` (or use `git worktree`), implement in small verifiable units, follow `cashflow-verify` (`./scripts/verify-cashflow.sh --full` including `--ui-smoke` + visual inspection for UI/chart changes), and revert changes that fail to advance the predicate.
+4. Record durable lessons/decisions in `.agents/brain/`, close completed items in `.agents/backlog/todos.md`, and run `reflect`. Stop after 2 consecutive no-progress iterations.
 
 ## Skills
 All skills live in `.agents/skills/` (symlinked into `.gemini/skills`, `.claude/skills`, `.codex/skills`):
 
 ### Project Skills
-- `cashflow-autonomous-loop`: End-to-end orient → find work → build → verify → PR → reflect workflow.
-- `cashflow-find-work`: Prioritized scheduler (CI/PRs → issues → `.agents/backlog/todos.md` → self-audit).
-- `cashflow-verify`: Unified proof bar & behavior-level feature map under `references/features/`.
+- `cashflow-autonomous-loop`: End-to-end loop wired to `poteto-mode`, `autonomous-run`, `show-me-your-work`, `reflect`, and `unslop` (includes Cursor → Cashflow/Antigravity adapter).
+- `cashflow-discover-features`: 6-lens autonomous product discovery sweep with hard anti-bloat guardrails and 5-point pitch gate.
+- `cashflow-find-work`: Prioritized scheduler (CI/PRs → issues → `.agents/backlog/todos.md` → feature discovery).
+- `cashflow-verify`: Unified proof bar (including `--ui-smoke`) & behavior-level feature map under `references/features/`.
 - `cashflow-build-and-verify`: Test, build, render previews, visually check PNGs, safely restart app.
 - `cashflow-add-company-logo`: Normalize and register a new built-in company logo PNG.
 - `cashflow-longbridge-mcp`: Extend or debug Longbridge read-only MCP parsing, polling, or OAuth.
