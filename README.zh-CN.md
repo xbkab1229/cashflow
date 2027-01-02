@@ -14,6 +14,7 @@
   <img alt="Native AppKit + SwiftUI" src="https://img.shields.io/badge/UI-原生%20AppKit%20%2B%20SwiftUI-1A73E8?style=flat-square" />
   <img alt="Zero Telemetry" src="https://img.shields.io/badge/遥测上报-零上传-137333?style=flat-square" />
   <img alt="MIT License" src="https://img.shields.io/badge/License-MIT-5F6368?style=flat-square" />
+  <a href="https://github.com/xbkab1229/cashflow/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/xbkab1229/cashflow/actions/workflows/ci.yml/badge.svg" /></a>
 </p>
 
 <br />
@@ -139,6 +140,9 @@ Cashflow/
 │   ├── CashflowCore/                # 纯 Swift 核心库（完整单测）
 │   │   ├── Models.swift
 │   │   ├── EarningsCalculator.swift
+│   │   ├── PaydayCalculator.swift
+│   │   ├── EarningsGoal.swift
+│   │   ├── CombinedDayChange.swift
 │   │   ├── CompanyLogoLibrary.swift
 │   │   ├── L10n.swift
 │   │   ├── MarketModels.swift       # 行情、持仓、图表与交易时段
@@ -151,6 +155,7 @@ Cashflow/
 │       ├── CashflowApp.swift
 │       ├── StatusBarController.swift
 │       ├── CashflowStore.swift
+│       ├── UISmokeRunner.swift      # 离屏交互式 UI 冒烟检查
 │       ├── PopoverContentView.swift # 面板组装入口
 │       ├── PopoverChromeViews.swift
 │       ├── SalaryPanelViews.swift

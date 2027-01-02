@@ -140,6 +140,9 @@ Cashflow/
 │   ├── CashflowCore/                # Tested pure Swift domain library
 │   │   ├── Models.swift
 │   │   ├── EarningsCalculator.swift
+│   │   ├── PaydayCalculator.swift
+│   │   ├── EarningsGoal.swift
+│   │   ├── CombinedDayChange.swift
 │   │   ├── CompanyLogoLibrary.swift
 │   │   ├── L10n.swift
 │   │   ├── MarketModels.swift       # Quotes, positions, charts, sessions
@@ -152,6 +155,7 @@ Cashflow/
 │       ├── CashflowApp.swift
 │       ├── StatusBarController.swift
 │       ├── CashflowStore.swift
+│       ├── UISmokeRunner.swift      # Offscreen interactive UI smoke runner
 │       ├── PopoverContentView.swift # Panel composition root
 │       ├── PopoverChromeViews.swift
 │       ├── SalaryPanelViews.swift
