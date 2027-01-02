@@ -76,10 +76,12 @@ final class PopoverNavigationState: ObservableObject {
 @MainActor
 final class StatusBarController: NSObject {
     private let store: CashflowStore
-    private let nav = PopoverNavigationState()
-    private let statusItem: NSStatusItem
-    private let panel: KeyablePanel
+    let nav = PopoverNavigationState()
+    let statusItem: NSStatusItem
+    let panel: KeyablePanel
     private let hostingController: NSHostingController<AnyView>
+
+    var presentOffscreenForTesting: Bool = false
 
     private var globalMonitor: Any?
     private var localKeyMonitor: Any?
@@ -217,8 +219,12 @@ final class StatusBarController: NSObject {
         panel.setFrame(finalFrame, display: true)
         panel.alphaValue = 0
 
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+        if presentOffscreenForTesting {
+            panel.orderFrontRegardless()
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeKeyAndOrderFront(nil)
+        }
         startMonitors()
         syncHoldingsVisibility()
 
@@ -266,6 +272,9 @@ final class StatusBarController: NSObject {
     }
 
     private func computeFrame(height: CGFloat) -> NSRect {
+        if presentOffscreenForTesting {
+            return NSRect(x: -10_000, y: -10_000, width: PanelMetrics.width, height: height)
+        }
         guard let button = statusItem.button,
             let btnWindow = button.window
         else {
@@ -308,56 +317,62 @@ final class StatusBarController: NSObject {
             }
         }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.panel.isVisible, !self.isAnimatingOut else { return event }
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            let isEditingText = self.panel.firstResponder is NSTextView
-            let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
-
-            if event.keyCode == 53 {
-                if self.nav.selectedHoldingSymbol != nil {
-                    self.nav.closeHoldingDetail()
-                } else if self.nav.showingLogoSheet {
-                    self.nav.setShowingLogoSheet(false)
-                } else if self.nav.showingSettings {
-                    self.nav.setShowingSettings(false)
-                } else {
-                    self.hidePanel()
-                }
-                return nil
-            }
-
-            if flags == .command && chars == "," {
-                self.nav.setShowingSettings(!self.nav.showingSettings)
-                return nil
-            }
-
-            if flags == [.command, .shift] && chars == "p" {
-                withAnimation(CashflowMotion.micro) {
-                    self.store.togglePrivacy()
-                }
-                return nil
-            }
-
-            if !isEditingText && flags.isEmpty {
-                if chars == "p" {
-                    withAnimation(CashflowMotion.micro) {
-                        self.store.togglePrivacy()
-                    }
-                    return nil
-                }
-                if !self.nav.showingSettings {
-                    if chars == "1" {
-                        self.nav.selectTab(.salary)
-                        return nil
-                    }
-                    if chars == "2" {
-                        self.nav.selectTab(.market)
-                        return nil
-                    }
-                }
-            }
-            return event
+            guard let self else { return event }
+            return self.handleKeyDown(event) ? nil : event
         }
+    }
+
+    @discardableResult
+    func handleKeyDown(_ event: NSEvent) -> Bool {
+        guard panel.isVisible, !isAnimatingOut else { return false }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let isEditingText = panel.firstResponder is NSTextView
+        let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
+
+        if event.keyCode == 53 {
+            if nav.selectedHoldingSymbol != nil {
+                nav.closeHoldingDetail()
+            } else if nav.showingLogoSheet {
+                nav.setShowingLogoSheet(false)
+            } else if nav.showingSettings {
+                nav.setShowingSettings(false)
+            } else {
+                hidePanel()
+            }
+            return true
+        }
+
+        if flags == .command && chars == "," {
+            nav.setShowingSettings(!nav.showingSettings)
+            return true
+        }
+
+        if flags == [.command, .shift] && chars == "p" {
+            withAnimation(CashflowMotion.micro) {
+                store.togglePrivacy()
+            }
+            return true
+        }
+
+        if !isEditingText && flags.isEmpty {
+            if chars == "p" {
+                withAnimation(CashflowMotion.micro) {
+                    store.togglePrivacy()
+                }
+                return true
+            }
+            if !nav.showingSettings {
+                if chars == "1" {
+                    nav.selectTab(.salary)
+                    return true
+                }
+                if chars == "2" {
+                    nav.selectTab(.market)
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private func stopMonitors() {

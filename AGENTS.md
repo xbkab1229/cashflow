@@ -21,7 +21,10 @@ Every agent must follow these rules, including bundled autonomous skills such as
 Cashflow/
 ├── AGENTS.md                        # Single source of truth for AI agents
 ├── CLAUDE.md / GEMINI.md            # Thin pointers to AGENTS.md + skills
-├── .agents/skills/                  # Canonical project skills
+├── .agents/
+│   ├── backlog/todos.md             # Ordered P0–P2 work queue (noodle-style)
+│   ├── brain/                       # Durable lessons, decisions & index
+│   └── skills/                      # Canonical project & engineering skills
 ├── .gemini/skills -> ../.agents/skills
 ├── .claude/skills -> ../.agents/skills
 ├── .codex/skills  -> ../.agents/skills
@@ -31,7 +34,9 @@ Cashflow/
 │   └── Cashflow/                    # AppKit/SwiftUI macOS menu bar app
 ├── Tests/CashflowCoreTests/         # XCTest suite for CashflowCore
 ├── Tests/CashflowTests/             # XCTest suite for CashflowStore
-├── scripts/build-app.sh             # Builds & ad-hoc signs build/Cashflow.app
+├── scripts/
+│   ├── build-app.sh                 # Builds & ad-hoc signs build/Cashflow.app
+│   └── verify-cashflow.sh           # Unified doctor/lint/test/build/preview harness
 └── docs/assets/                     # Rendered 2x Retina preview PNGs
 ```
 
@@ -48,20 +53,25 @@ Cashflow/
 6. **Preview rendering**: `--render-previews` snapshots through an offscreen `NSHostingView` so AppKit-backed controls such as `TextField` appear. `ImageRenderer` still blanks `ScrollView` and draws a yellow placeholder for those controls. Keep preview fixtures at `<= 3` rows while using `ScrollView` for larger live lists.
 
 ## Build, Test & Verify Commands
-Run the same checks CI runs, locally, before pushing:
+Run the unified harness before pushing (runs the same checks CI runs, plus preview checks):
 ```bash
-# Format / lint (swift-format from the Xcode toolchain)
+# Full proof bar: doctor + strict lint + tests + build + codesign + offscreen previews + UI smoke
+./scripts/verify-cashflow.sh --full
+
+# Fast dev loop: doctor + strict lint + unit tests
+./scripts/verify-cashflow.sh --quick
+
+# Interactive offscreen UI smoke checks (open, resize, shortcuts, tabs, Esc stack)
+./scripts/verify-cashflow.sh --ui-smoke
+
+# Environment, branch, symlink, brain/backlog & bundle health check
+./scripts/verify-cashflow.sh --doctor
+
+# Individual commands
 xcrun swift-format lint --strict --configuration .swift-format --recursive Sources Tests Package.swift
-# Apply formatting when the lint check fails
 xcrun swift-format format --in-place --configuration .swift-format --recursive Sources Tests Package.swift
-
-# Run unit tests
 swift test
-
-# Build release bundle & ad-hoc sign
 ./scripts/build-app.sh
-
-# Render 2x Retina preview PNGs (generic synthetic data)
 build/Cashflow.app/Contents/MacOS/Cashflow --render-previews docs/assets
 
 # Safe live restart (preserves UserDefaults & Keychain)
@@ -70,10 +80,21 @@ build/Cashflow.app/Contents/MacOS/Cashflow --render-previews docs/assets
 
 GitHub Actions runs those lint, test, and build commands on `macos-26-intel` with Xcode 26.6 for every pull request and for pushes to `main`. Do not merge until that workflow is green.
 
+## Autonomous Workflow
+Cashflow integrates `@poteto`'s **Find Work → Build → Self-Verify → Reflect** loop (wired directly to the bundled `pstack` skills `poteto-mode`, `autonomous-run`, `show-me-your-work`, `reflect`, and `unslop`, plus `noodle`, `verification-skill-example`, and `brainmaxxing` concepts):
+1. Start at `.agents/brain/index.md` (`lessons.md` and `decisions.md`), run `./scripts/verify-cashflow.sh --doctor`, state an exit predicate, and log decisions locally in `.audit/<task-slug>.tsv` via `show-me-your-work` (gitignored).
+2. Select **one narrow task** with `cashflow-find-work` (CI/PR feedback → open issues → top unchecked item in `.agents/backlog/todos.md` → `cashflow-discover-features` sweep with anti-bloat guardrails).
+3. Branch off `main` (or use `git worktree`), implement in small verifiable units, follow `cashflow-verify` (`./scripts/verify-cashflow.sh --full` including `--ui-smoke` + visual inspection for UI/chart changes), and revert changes that fail to advance the predicate.
+4. Record durable lessons/decisions in `.agents/brain/`, close completed items in `.agents/backlog/todos.md`, and run `reflect`. Stop after 2 consecutive no-progress iterations.
+
 ## Skills
 All skills live in `.agents/skills/` (symlinked into `.gemini/skills`, `.claude/skills`, `.codex/skills`):
 
 ### Project Skills
+- `cashflow-autonomous-loop`: End-to-end loop wired to `poteto-mode`, `autonomous-run`, `show-me-your-work`, `reflect`, and `unslop` (includes Cursor → Cashflow/Antigravity adapter).
+- `cashflow-discover-features`: 6-lens autonomous product discovery sweep with hard anti-bloat guardrails and 5-point pitch gate.
+- `cashflow-find-work`: Prioritized scheduler (CI/PRs → issues → `.agents/backlog/todos.md` → feature discovery).
+- `cashflow-verify`: Unified proof bar (including `--ui-smoke`) & behavior-level feature map under `references/features/`.
 - `cashflow-build-and-verify`: Test, build, render previews, visually check PNGs, safely restart app.
 - `cashflow-add-company-logo`: Normalize and register a new built-in company logo PNG.
 - `cashflow-longbridge-mcp`: Extend or debug Longbridge read-only MCP parsing, polling, or OAuth.

@@ -39,6 +39,10 @@ enum CashflowEntry {
             exit(0)
         }
 
+        if args.contains("--ui-smoke") {
+            exit(UISmokeRunner.run())
+        }
+
         let shouldOpenPanel = args.contains("--open-panel")
         let app = NSApplication.shared
         let delegate = AppDelegate(openPanelOnLaunch: shouldOpenPanel)
