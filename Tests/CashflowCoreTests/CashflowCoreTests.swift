@@ -629,6 +629,16 @@ final class CashflowCoreTests: XCTestCase {
         XCTAssertEqual(ChartTimeframe.month.cacheTTLSeconds, 300)
     }
 
+    func testFormatCostDeltaPercent() {
+        XCTAssertEqual(HoldingItem.formatCostDeltaPercent(price: 228.40, costPrice: 195.0), "+17.1%")
+        XCTAssertEqual(HoldingItem.formatCostDeltaPercent(price: 90.0, costPrice: 100.0), "-10.0%")
+        XCTAssertEqual(HoldingItem.formatCostDeltaPercent(price: 100.0, costPrice: 100.0), "+0.0%")
+        XCTAssertNil(HoldingItem.formatCostDeltaPercent(price: 100.0, costPrice: 0))
+        XCTAssertNil(HoldingItem.formatCostDeltaPercent(price: 100.0, costPrice: -5))
+        XCTAssertNil(HoldingItem.formatCostDeltaPercent(price: .nan, costPrice: 100))
+        XCTAssertNil(HoldingItem.formatCostDeltaPercent(price: .infinity, costPrice: 100))
+    }
+
     func testMCPReadOnlyPolicyBlocksAllowlistedNameThatContainsBlockedKeyword() {
         XCTAssertFalse(MCPReadOnlyPolicy.isAllowed(toolName: "quote_order"))
         XCTAssertTrue(MCPReadOnlyPolicy.isAllowed(toolName: "QUOTE"))

@@ -11,10 +11,15 @@ struct ProStockChartView: View {
     let l10n: L10n
     let isLoading: Bool
     var errorMessage: String? = nil
+    var previewHoverIndex: Int? = nil
     let onSelectTimeframe: (ChartTimeframe) -> Void
     var onRetry: (() -> Void)? = nil
 
     @State private var hoverIndex: Int? = nil
+
+    private var activeHoverIndex: Int? {
+        hoverIndex ?? previewHoverIndex
+    }
 
     private var accentColor: Color {
         holding.isTodayUp ? palette.green : palette.red
@@ -36,7 +41,7 @@ struct ProStockChartView: View {
         VStack(alignment: .leading, spacing: 6) {
             // Top bar: Timeframe switcher + Legend / Hover Scrub HUD (fixed height, zero jump)
             HStack(spacing: 4) {
-                if let idx = hoverIndex, hasEnoughData {
+                if let idx = activeHoverIndex, hasEnoughData {
                     scrubHUD(index: idx)
                 } else {
                     timeframeBar
@@ -173,7 +178,9 @@ struct ProStockChartView: View {
         if timeframe == .intraday, index < intradayPoints.count {
             let pt = intradayPoints[index]
             let ts = shortTimestamp(pt.timestamp, includeDate: false)
-            HStack(spacing: 7) {
+            let costDelta = HoldingItem.formatCostDeltaPercent(price: pt.price, costPrice: holding.costPrice)
+            let costDeltaColor = pt.price >= holding.costPrice ? palette.green : palette.red
+            HStack(spacing: 6) {
                 Text(ts)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(palette.muted)
@@ -182,6 +189,13 @@ struct ProStockChartView: View {
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(palette.text)
                     .monospacedDigit()
+                if !masked, let costDelta {
+                    Text(costDelta)
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(costDeltaColor)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
                 if !masked, let avg = pt.avgPrice, avg > 0 {
                     Text("\(l10n.chartLegendAvg) \(String(format: "%.2f", avg))")
                         .font(.system(size: 9.5, weight: .medium))
@@ -194,13 +208,16 @@ struct ProStockChartView: View {
                         .font(.system(size: 9.5))
                         .foregroundStyle(palette.subtle)
                         .monospacedDigit()
+                        .lineLimit(1)
                 }
             }
         } else if index < candleBars.count {
             let bar = candleBars[index]
             let ts = shortTimestamp(bar.timestamp, includeDate: true)
             let barColor = bar.isUp ? palette.green : palette.red
-            HStack(spacing: 5) {
+            let costDelta = HoldingItem.formatCostDeltaPercent(price: bar.close, costPrice: holding.costPrice)
+            let costDeltaColor = bar.close >= holding.costPrice ? palette.green : palette.red
+            HStack(spacing: 4) {
                 Text(ts)
                     .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(palette.muted)
@@ -208,17 +225,32 @@ struct ProStockChartView: View {
                 if !masked {
                     if timeframe.isCandlestick {
                         Text("\(l10n.chartOpenShort)\(String(format: "%.2f", bar.open))")
-                            .font(.system(size: 9.5)).foregroundStyle(palette.muted).monospacedDigit()
+                            .font(.system(size: 9)).foregroundStyle(palette.muted).monospacedDigit()
                         Text("\(l10n.chartHighShort)\(String(format: "%.2f", bar.high))")
-                            .font(.system(size: 9.5)).foregroundStyle(palette.muted).monospacedDigit()
+                            .font(.system(size: 9)).foregroundStyle(palette.muted).monospacedDigit()
                         Text("\(l10n.chartLowShort)\(String(format: "%.2f", bar.low))")
-                            .font(.system(size: 9.5)).foregroundStyle(palette.muted).monospacedDigit()
+                            .font(.system(size: 9)).foregroundStyle(palette.muted).monospacedDigit()
                         Text("\(l10n.chartCloseShort)\(String(format: "%.2f", bar.close))")
-                            .font(.system(size: 9.5, weight: .semibold)).foregroundStyle(barColor).monospacedDigit()
+                            .font(.system(size: 9, weight: .semibold)).foregroundStyle(barColor).monospacedDigit()
+                        if let costDelta {
+                            Text(costDelta)
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(costDeltaColor)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
                     } else {
                         Text("\(holding.currencyPrefix)\(String(format: "%.2f", bar.close))")
                             .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(palette.text)
                             .monospacedDigit()
+                        if let costDelta {
+                            Text(costDelta)
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(costDeltaColor)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                        }
                     }
                 } else {
                     Text("••••").font(.system(size: 10)).foregroundStyle(palette.muted)
@@ -232,6 +264,8 @@ struct ProStockChartView: View {
                         .lineLimit(1)
                 }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.78)
         }
     }
 
@@ -429,12 +463,12 @@ struct ProStockChartView: View {
                 let x = CGFloat(i) * stepX - barW / 2
                 let prev = i > 0 ? intradayPoints[i - 1].price : holding.prevClose
                 let c = (pt.price >= prev ? palette.green : palette.red)
-                    .opacity(hoverIndex == i ? 0.85 : 0.34)
+                    .opacity(activeHoverIndex == i ? 0.85 : 0.34)
                 ctx.fill(Path(CGRect(x: x, y: totalH - h, width: barW, height: h)), with: .color(c))
             }
         }
 
-        if let hi = hoverIndex, hi < intradayPoints.count {
+        if let hi = activeHoverIndex, hi < intradayPoints.count {
             let pt = intradayPoints[hi]
             drawCrosshair(ctx: &ctx, totalH: totalH, x: CGFloat(hi) * stepX, y: yFor(pt.price), dotColor: accentColor)
         }
@@ -492,7 +526,7 @@ struct ProStockChartView: View {
         drawCostLine(ctx: &ctx, plotW: plotW, minP: minP, maxP: maxP, yFor: yFor)
         drawVolumeBars(ctx: &ctx, totalH: totalH, bars: candleBars, volH: volH, stepX: stepX, xOffset: 0)
 
-        if let hi = hoverIndex, hi < candleBars.count {
+        if let hi = activeHoverIndex, hi < candleBars.count {
             let bar = candleBars[hi]
             drawCrosshair(ctx: &ctx, totalH: totalH, x: CGFloat(hi) * stepX, y: yFor(bar.close), dotColor: lineColor)
         }
@@ -531,7 +565,7 @@ struct ProStockChartView: View {
         for (i, bar) in candleBars.enumerated() {
             let cx = slotW * (CGFloat(i) + 0.5)
             let color = (bar.isUp ? palette.green : palette.red)
-                .opacity(hoverIndex == nil || hoverIndex == i ? 1.0 : 0.62)
+                .opacity(activeHoverIndex == nil || activeHoverIndex == i ? 1.0 : 0.62)
 
             // High-Low Wick
             var wick = Path()
@@ -555,7 +589,7 @@ struct ProStockChartView: View {
         drawCostLine(ctx: &ctx, plotW: plotW, minP: minP, maxP: maxP, yFor: yFor)
         drawVolumeBars(ctx: &ctx, totalH: totalH, bars: candleBars, volH: volH, stepX: slotW, xOffset: slotW * 0.5)
 
-        if let hi = hoverIndex, hi < candleBars.count {
+        if let hi = activeHoverIndex, hi < candleBars.count {
             let bar = candleBars[hi]
             let cx = slotW * (CGFloat(hi) + 0.5)
             drawCrosshair(
@@ -606,7 +640,7 @@ struct ProStockChartView: View {
             let h = max(1.0, CGFloat(bar.volume / maxVol) * volH)
             let cx = xOffset + CGFloat(i) * stepX
             let color = (bar.isUp ? palette.green : palette.red)
-                .opacity(hoverIndex == i ? 0.85 : 0.34)
+                .opacity(activeHoverIndex == i ? 0.85 : 0.34)
             ctx.fill(Path(CGRect(x: cx - barW / 2, y: totalH - h, width: barW, height: h)), with: .color(color))
         }
     }
