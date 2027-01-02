@@ -228,6 +228,8 @@ When the popover panel is open:
 | `P` / `⌘⇧P` | Hide / show all amounts |
 | `⌘,` | Open / close Settings |
 | `1` / `2` | Switch between Salary and Holdings |
+| `[` / `]` | Step chart timeframes (`1D / 5D / 1M / 6M / 1Y`) in Holding detail |
+| `R` | Refresh Holdings |
 | `Esc` | Go back or close panel |
 | Click main amount | Copy current amount to clipboard |
 | Right-click menu bar item | Quick menu (Open, Hide/Show, Settings, Quit) |
