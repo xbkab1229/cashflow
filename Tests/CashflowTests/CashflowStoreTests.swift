@@ -307,4 +307,97 @@ final class CashflowStoreTests: XCTestCase {
         XCTAssertFalse(nav.showingLogoSheet)
         XCTAssertEqual(settingsEvents, [true, false])
     }
+
+    @MainActor
+    func testWakeAndDayChangeRefreshMenuBarAndResetTodayGoals() {
+        let cal = Calendar.current
+        let lateDay = cal.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 23, minute: 55, second: 0))!
+        let nextDay = cal.date(from: DateComponents(year: 2026, month: 6, day: 16, hour: 0, minute: 1, second: 0))!
+
+        let store = makeStore(persist: false)
+        store.salaryConfig.monthlySalary = 36_500
+        store.salaryConfig.salaryMonths = 12
+        store.salaryConfig.currency = .cny
+        store.salaryConfig.menuBarMode = .today
+        store.addGoal(name: "午夜目标", amount: 500, horizon: .today)
+
+        store.evaluateGoalMilestones(at: lateDay, calendar: cal)
+        store.refreshMenuBarDisplay(at: lateDay)
+        XCTAssertEqual(store.newlyReachedGoalIDs.count, 1)
+        let lateText = store.menuBarText
+
+        var updates = 0
+        store.onStatusBarUpdate = { updates += 1 }
+        store.handleSystemWakeOrDayChange(at: nextDay, calendar: cal)
+
+        XCTAssertGreaterThan(updates, 0)
+        XCTAssertNil(store.menuBarHint)
+        XCTAssertTrue(store.newlyReachedGoalIDs.isEmpty)
+        XCTAssertNotEqual(store.menuBarText, lateText)
+        let expectedEarly = store.salaryConfig.currency.format(
+            EarningsCalculator.calculate(config: store.salaryConfig, at: nextDay).todayEarned
+        )
+        XCTAssertEqual(store.menuBarText, expectedEarly)
+    }
+
+    @MainActor
+    func testWakeAndCalendarNotificationsRefreshHoldingsOnlyWhenVisibleAndConnected() {
+        let workspaceCenter = NotificationCenter()
+        let calendarCenter = NotificationCenter()
+        let store = CashflowStore(
+            defaults: defaults,
+            enablePersistence: false,
+            enableTicker: false,
+            accessesSystemServices: false,
+            workspaceNotificationCenter: workspaceCenter,
+            calendarNotificationCenter: calendarCenter
+        )
+        defer { store.setHoldingsViewContext(visible: false, detailSymbol: nil) }
+
+        var wakeRefreshCount = 0
+        store.onWakeHoldingsRefresh = { wakeRefreshCount += 1 }
+
+        workspaceCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        calendarCenter.post(name: .NSCalendarDayChanged, object: nil)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(wakeRefreshCount, 0)
+
+        store.oauthTokenSet = MCPOAuthTokenSet(
+            providerKey: store.marketConfig.activeProviderKey,
+            resourceURL: "https://example.invalid",
+            clientId: "test-client",
+            tokenEndpoint: "https://example.invalid/token",
+            revocationEndpoint: nil,
+            accessToken: "test-token",
+            refreshToken: nil,
+            expiresAt: Date().addingTimeInterval(3600)
+        )
+        store.holdings = [
+            HoldingItem(
+                symbol: "AAPL.US",
+                nameCN: "苹果",
+                nameEN: "Apple",
+                currency: "USD",
+                market: "US",
+                quantity: 1,
+                costPrice: 100,
+                lastDone: 110,
+                prevClose: 108,
+                changeValue: 2,
+                changeRate: 1.85
+            )
+        ]
+        store.marketUpdatedAt = Date()
+        store.setHoldingsViewContext(visible: true, detailSymbol: nil)
+
+        workspaceCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        calendarCenter.post(name: .NSCalendarDayChanged, object: nil)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(wakeRefreshCount, 2)
+
+        store.setHoldingsViewContext(visible: false, detailSymbol: nil)
+        workspaceCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(wakeRefreshCount, 2)
+    }
 }
