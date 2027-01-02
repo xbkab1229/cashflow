@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 public struct MCPConnectionTestResult: Sendable, Equatable {
     public let latencyMs: Int
@@ -11,6 +12,7 @@ public struct MCPConnectionTestResult: Sendable, Equatable {
 }
 
 public actor MCPClient {
+    private let logger = Logger(subsystem: "dev.cashflow.app", category: "mcp")
     private let session: URLSession
     private var cachedHTTPSession: (endpoint: String, tokenHash: Int, sessionId: String)?
     private var rpcSequence: Int = 10
@@ -491,24 +493,42 @@ public actor MCPClient {
         let sessionId = try await ensureHTTPSession(url: url, bearerToken: bearerToken)
         let activeSession: String? = sessionId.isEmpty ? nil : sessionId
 
-        do {
-            let callReq = try makeToolCallRequest(id: nextRPCId(), toolName: toolName, arguments: arguments)
-            let (callResp, _) = try await postHTTP(
-                url: url, body: callReq, sessionId: activeSession, bearerToken: bearerToken)
-            return try unwrapToolResult(from: callResp)
-        } catch MCPClientError.unauthorized {
-            cachedHTTPSession = nil
-            throw MCPClientError.unauthorized
-        } catch {
-            if hadCached {
-                // Retry once with a fresh initialized session
-                cachedHTTPSession = nil
+        return try await executeWithSingleSessionRetry(
+            hadCachedSession: hadCached,
+            toolName: toolName,
+            primary: {
+                let callReq = try makeToolCallRequest(id: nextRPCId(), toolName: toolName, arguments: arguments)
+                let (callResp, _) = try await postHTTP(
+                    url: url, body: callReq, sessionId: activeSession, bearerToken: bearerToken)
+                return try unwrapToolResult(from: callResp)
+            },
+            retryWithFreshSession: {
                 let freshId = try await ensureHTTPSession(url: url, bearerToken: bearerToken)
                 let freshSession: String? = freshId.isEmpty ? nil : freshId
                 let callReq = try makeToolCallRequest(id: nextRPCId(), toolName: toolName, arguments: arguments)
                 let (callResp, _) = try await postHTTP(
                     url: url, body: callReq, sessionId: freshSession, bearerToken: bearerToken)
                 return try unwrapToolResult(from: callResp)
+            }
+        )
+    }
+
+    func executeWithSingleSessionRetry<T>(
+        hadCachedSession: Bool,
+        toolName: String,
+        primary: () async throws -> T,
+        retryWithFreshSession: () async throws -> T
+    ) async throws -> T {
+        do {
+            return try await primary()
+        } catch MCPClientError.unauthorized {
+            cachedHTTPSession = nil
+            throw MCPClientError.unauthorized
+        } catch {
+            if hadCachedSession {
+                logger.notice("Recovered cached HTTP session for tool \(toolName, privacy: .public)")
+                cachedHTTPSession = nil
+                return try await retryWithFreshSession()
             }
             throw error
         }
