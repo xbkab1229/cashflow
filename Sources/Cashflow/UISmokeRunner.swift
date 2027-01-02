@@ -93,19 +93,28 @@ enum UISmokeRunner {
             "handled=\(toMarketHandled) tab=\(controller.nav.activeTab) count=\(store.holdings.count)"
         )
 
-        // 5. Holding detail, chart timeframe switch & Esc back to Holdings list
+        // 5. Holding detail, chart timeframe keyboard stepping ([ / ]) & Esc back to Holdings list
+        store.selectedChartTimeframe = .intraday
         controller.nav.openHoldingDetail("AAPL.US")
-        store.selectedChartTimeframe = .day
         pumpRunLoop(seconds: 0.05)
-        let detailOpen = controller.nav.selectedHoldingSymbol == "AAPL.US" && store.selectedChartTimeframe == .day
+        let fwd1 = keyEvent(chars: "]", keyCode: 30, windowNumber: winNum).map { controller.handleKeyDown($0) } ?? false
+        let afterFwd1 = store.selectedChartTimeframe == .fiveDay
+        let fwd2 = keyEvent(chars: "]", keyCode: 30, windowNumber: winNum).map { controller.handleKeyDown($0) } ?? false
+        let afterFwd2 = store.selectedChartTimeframe == .day
+        let back1 =
+            keyEvent(chars: "[", keyCode: 33, windowNumber: winNum).map { controller.handleKeyDown($0) } ?? false
+        let afterBack1 = store.selectedChartTimeframe == .fiveDay
+        let detailOpen =
+            controller.nav.selectedHoldingSymbol == "AAPL.US" && fwd1 && afterFwd1 && fwd2 && afterFwd2 && back1
+            && afterBack1
         let escDetailHandled =
             keyEvent(chars: "\u{1b}", keyCode: 53, windowNumber: winNum).map { controller.handleKeyDown($0) } ?? false
         pumpRunLoop(seconds: 0.05)
         check(
-            "holding detail, chart timeframe, and Esc",
+            "holding detail, chart timeframe keyboard nav ([/]), and Esc",
             detailOpen && escDetailHandled && controller.nav.selectedHoldingSymbol == nil
                 && controller.nav.activeTab == .market,
-            "detailOpen=\(detailOpen) escHandled=\(escDetailHandled) symbol=\(String(describing: controller.nav.selectedHoldingSymbol))"
+            "detailOpen=\(detailOpen) tf=\(store.selectedChartTimeframe) escHandled=\(escDetailHandled) symbol=\(String(describing: controller.nav.selectedHoldingSymbol))"
         )
 
         // 6. Settings open (⌘,), resize to 478pt, tab cycle, logo sheet, Esc unwind stack

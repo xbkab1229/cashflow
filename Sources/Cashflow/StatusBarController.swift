@@ -370,6 +370,29 @@ final class StatusBarController: NSObject {
                     nav.selectTab(.market)
                     return true
                 }
+                if nav.activeTab == .market {
+                    if nav.selectedHoldingSymbol != nil,
+                        let idx = ChartTimeframe.allCases.firstIndex(of: store.selectedChartTimeframe)
+                    {
+                        if chars == "[" {
+                            store.selectedChartTimeframe = ChartTimeframe.allCases[max(0, idx - 1)]
+                            return true
+                        }
+                        if chars == "]" {
+                            store.selectedChartTimeframe =
+                                ChartTimeframe.allCases[
+                                    min(ChartTimeframe.allCases.count - 1, idx + 1)
+                                ]
+                            return true
+                        }
+                    }
+                    if chars == "r" {
+                        if store.isOAuthConnected && !store.isLoadingMarket {
+                            Task { await self.store.refreshHoldings() }
+                        }
+                        return true
+                    }
+                }
             }
         }
         return false
