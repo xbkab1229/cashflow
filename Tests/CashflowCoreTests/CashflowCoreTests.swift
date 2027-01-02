@@ -781,4 +781,91 @@ final class CashflowCoreTests: XCTestCase {
         let callsB = await counterB.count
         XCTAssertEqual(callsB, 3)
     }
+
+    func testSessionRetryRecoversCachedSessionOnce() async throws {
+        actor Counter {
+            var count = 0
+            func inc() { count += 1 }
+        }
+        let counter = Counter()
+        let client = MCPClient()
+
+        let result: String = try await client.executeWithSingleSessionRetry(
+            hadCachedSession: true,
+            toolName: "quote",
+            primary: { () async throws -> String in
+                await counter.inc()
+                throw MCPClientError.transportError("stale session")
+            },
+            retryWithFreshSession: {
+                await counter.inc()
+                return "ok"
+            }
+        )
+        let attempts = await counter.count
+        XCTAssertEqual(result, "ok")
+        XCTAssertEqual(attempts, 2)
+    }
+
+    func testSessionRetrySkipsRetryWhenUncached() async {
+        actor Counter {
+            var count = 0
+            func inc() { count += 1 }
+        }
+        let counter = Counter()
+        let client = MCPClient()
+
+        do {
+            let _: String = try await client.executeWithSingleSessionRetry(
+                hadCachedSession: false,
+                toolName: "quote",
+                primary: { () async throws -> String in
+                    await counter.inc()
+                    throw MCPClientError.transportError("network down")
+                },
+                retryWithFreshSession: {
+                    await counter.inc()
+                    return "unexpected"
+                }
+            )
+            XCTFail("Expected transportError")
+        } catch let error as MCPClientError {
+            XCTAssertEqual(error, .transportError("network down"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        let attempts = await counter.count
+        XCTAssertEqual(attempts, 1)
+    }
+
+    func testSessionRetrySkipsRetryOnUnauthorized() async {
+        actor Counter {
+            var count = 0
+            func inc() { count += 1 }
+        }
+        let counter = Counter()
+        let client = MCPClient()
+
+        do {
+            let _: String = try await client.executeWithSingleSessionRetry(
+                hadCachedSession: true,
+                toolName: "quote",
+                primary: { () async throws -> String in
+                    await counter.inc()
+                    throw MCPClientError.unauthorized
+                },
+                retryWithFreshSession: {
+                    await counter.inc()
+                    return "unexpected"
+                }
+            )
+            XCTFail("Expected unauthorized")
+        } catch let error as MCPClientError {
+            XCTAssertEqual(error, .unauthorized)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        let attempts = await counter.count
+        XCTAssertEqual(attempts, 1)
+    }
 }
