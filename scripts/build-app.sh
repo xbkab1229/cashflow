@@ -9,7 +9,14 @@ APP_DIR="$ROOT_DIR/build/Cashflow.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
-VERSION="${VERSION:-1.0.0}"
+if [ -z "${VERSION:-}" ]; then
+  TAG_VERSION="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
+  if [[ "$TAG_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+    VERSION="$TAG_VERSION"
+  else
+    VERSION="1.1.0"
+  fi
+fi
 UNIVERSAL="${UNIVERSAL:-0}"
 
 if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
